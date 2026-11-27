@@ -26,6 +26,7 @@ class ProductForm extends Form
     public ?string $container = '';
     #[Validate('nullable|string|max:1000')]
     public ?string $description = null;
+    public ?string $image = null;
 
     #[Validate('required|exists:categories,id')]
     public ?int $categoryId = null;
@@ -94,7 +95,7 @@ class ProductForm extends Form
             'description' => $data['description'],
             'category_id' => $data['categoryId'],
             'brand_id' => $data['brandId'],
-            'image' => 'zz_emptyProducto.webp',
+            'image' => $data['image'] ?? 'zz_emptyProducto.webp',
         ];
     }
 }
