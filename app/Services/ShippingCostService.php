@@ -10,6 +10,11 @@ class ShippingCostService
   {
     $rate = ShippingRate::query()
       ->where('is_active', true)
+      ->where('valid_from', '<=', now())
+      ->where(function ($query) {
+        $query->whereNull('valid_until')
+          ->orWhere('valid_until', '>=', now());
+      })
       ->where('min_distance', '<=', $distance)
       ->where('max_distance', '>', $distance)
       ->select('id', 'cost', 'min_distance', 'max_distance')
