@@ -182,8 +182,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         $this->modalMode = $mode;
         $this->modalOpen = true;
-
-        $this->dispatch('shipping-modal-updated');
     }
 
     public function saveShipping()
@@ -413,6 +411,12 @@ new #[Layout('layouts::dashboard')] class extends Component {
   <x-sections.headerTitle class="flex justify-between items-center">
     <x-slot:textTitle>Envíos</x-slot:textTitle>
     <div class="flex flex-wrap items-center gap-4">
+      @can('view_shipping_rates')
+        <a href="{{ route('settings.rates') }}"
+          class="px-3 py-2.5 font-semibold text-white bg-gray-600 rounded-lg hover:bg-gray-500">
+          Ver Tarifas de Envio
+        </a>
+      @endcan
       <button type="button" @click="openModal('filterModal')"
         class="px-3 py-2.5 font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-700 cursor-pointer">
         Filtrar

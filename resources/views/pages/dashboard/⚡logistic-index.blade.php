@@ -251,8 +251,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         $this->modalMode = $mode;
         $this->modalOpen = true;
-
-        $this->dispatch('shipping-modal-updated');
     }
 
     public function showShippingModal(int $id)
@@ -346,16 +344,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
 <div x-data="{
     modalOpen: $wire.entangle('modalOpen'),
     modalMode: $wire.entangle('modalMode'),
-
-    openModal(modal) {
-        this.$nextTick(() => {
-            this.$refs[modal].showModal()
-        })
-    },
-
-    closeModal(modal) {
-        this.$refs[modal].close()
-    },
 }">
   <x-sections.headerTitle>
     <x-slot:textTitle>📊 Panel de Logística - {{ config('app.name') }}</x-slot:textTitle>
@@ -624,8 +612,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
                   </ul>
                 </div>
               </div>
-            </td>
-
             </td>
           </tr>
         @empty
