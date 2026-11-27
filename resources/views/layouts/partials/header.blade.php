@@ -24,7 +24,7 @@
         </svg>
       </label>
       <ul
-        class="h-full flex flex-col items-center justify-center gap-4 text-lg sm:flex-row sm:justify-between sm:gap-3 sm:text-base">
+        class="h-full flex flex-col items-center justify-center gap-4 text-lg sm:flex-row sm:justify-between sm:gap-2 sm:text-base">
         <li class="w-full rounded-lg hover:bg-cyan-800/50 sm:w-max sm:ms-4 sm:me-auto md:m-0 ">
           <div>
             <label for="toggle-category" class="p-3 flex items-center justify-center gap-3 cursor-pointer sm:py-2">
@@ -49,22 +49,7 @@
           </label>
           <div
             class="-top-20 right-[10dvw] bg-sky-950 sm:absolute sm:w-[73dvw] sm:py-3 sm:bg-[oklch(0.33_0.09_253.09)] sm:rounded-b-lg md:static md:max-w-60 md:p-0 lg:max-w-sm peer-checked/search:sm:top-14 transition-all duration-300">
-            <form method="GET" action="{{ route('product.index') }}"
-              class="p-3 flex items-center justify-center sm:p-0">
-              <label class="sm:w-sm lg:w-full">
-                <input type="search" name="query" placeholder="Buscar producto..."
-                  value="{{ old('query', $query ?? '') }}"
-                  class="p-2.25 w-full bg-black/10 rounded-l-lg outline-none placeholder:text-slate-400 placeholder:italic">
-              </label>
-              <button type="submit" class="p-3 rounded-r-lg bg-emerald-700/25 hover:bg-emerald-600/50 cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16">
-                  <g fill="currentColor">
-                    <path
-                      d="M13 6.5a6.47 6.47 0 0 1-1.258 3.844q.06.044.115.098l3.85 3.85a1 1 0 0 1-1.414 1.415l-3.85-3.85a1 1 0 0 1-.1-.115h.002A6.5 6.5 0 1 1 13 6.5M6.5 12a5.5 5.5 0 1 0 0-11a5.5 5.5 0 0 0 0 11" />
-                  </g>
-                </svg>
-              </button>
-            </form>
+            <livewire:_partials.product-search />
           </div>
         </li>
         @if (!Route::is('cart.index'))
@@ -84,7 +69,7 @@
           <label for="toggle-perf" class="inline-block w-full p-3 cursor-pointer sm:py-2">
             <div class="flex items-center justify-center gap-3">
               <x-icons.user class="size-6" />
-              <span>
+              <span class="sm:hidden lg:inline">
                 @auth
                   @php
                     $user = auth()->user();
