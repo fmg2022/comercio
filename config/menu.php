@@ -18,7 +18,7 @@ return [
       'name' => 'Dashboard Logística',
       'icon' => 'dashboard3',
       'route' => 'logistic.dashboard',
-      'permission' => 'view_any_shippings',
+      'permission' => 'view_dashboard_shipping',
     ],
     [
       'name' => 'Sección de Usuario',
@@ -71,6 +71,12 @@ return [
       'icon' => 'shippings',
       'route' => 'shippings.index',
       'permission' => 'view_any_shippings',
+    ],
+    [
+      'name' => 'Tarifas de Envío',
+      'icon' => 'shippingRate',
+      'route' => 'shippingsRates',
+      'permission' => 'view_shipping_rates',
     ],
     [
       'name' => 'Productos',
@@ -138,9 +144,9 @@ return [
       'permission' => null,
     ],
     [
-      'name' => 'Configuración',
+      'name' => 'Configuración del local',
       'icon' => 'config',
-      'route' => 'site.settings',
+      'route' => 'settings.index',
       'permission' => 'manage_settings',
     ],
   ],

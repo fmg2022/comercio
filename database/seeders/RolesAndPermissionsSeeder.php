@@ -74,6 +74,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'view_shippings', 'display_name' => 'Ver detalle de envío'],
             ['name' => 'update_shippings', 'display_name' => 'Editar envíos'],
             ['name' => 'delete_shippings', 'display_name' => 'Eliminar envíos'],
+            ['name' => 'view_dashboard_shipping', 'display_name' => 'Ver panel de control de envíos'],
 
             // ---------- Pagos ----------
             ['name' => 'view_any_payments', 'display_name' => 'Listar todos los pagos'],
@@ -96,6 +97,8 @@ class RolesAndPermissionsSeeder extends Seeder
 
             // ---------- Configuración ----------
             ['name' => 'manage_settings', 'display_name' => 'Gestionar configuración'],
+            ['name' => 'view_shipping_rates', 'display_name' => 'Listar tarifas de envíos'],
+            ['name' => 'manage_shipping_rates', 'display_name' => 'Gestionar tarifas de envíos'],
         ];
 
         foreach ($permissions as $perm) {
@@ -134,7 +137,6 @@ class RolesAndPermissionsSeeder extends Seeder
         /** @var Role $admin */
         $admin = Role::where('name', 'admin')->first();
         $admin->syncPermissions([
-            // TODO excepto eliminar roles (y quizás eliminar configuraciones críticas)
             'view_any_own_orders',
             'view_own_order',
             'view_own_cart',
@@ -176,11 +178,13 @@ class RolesAndPermissionsSeeder extends Seeder
             'create_providers',
             'update_providers',
             'delete_providers',
+            'view_shipping_rates'
         ]);
 
         /** @var Role $logistics */
         $logistics = Role::where('name', 'logistics')->first();
         $logistics->syncPermissions([
+            'view_dashboard_shipping',
             'view_any_own_orders',
             'view_own_order',
             'view_own_cart',

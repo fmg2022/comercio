@@ -22,11 +22,7 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
 
   Route::prefix('dashboard')->group(function () {
     // Settings routes
-    Route::middleware(['permission:manage_settings'])->prefix('site')->name('site.')->group(function () {
-      Route::get('/settings', [App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('settings');
-      Route::put('/settings', [App\Http\Controllers\Admin\SettingsController::class, 'update'])->name('settings.update');
-    });
-
+    Route::livewire('/settings', 'pages::admin.settings.index')->name('settings.index')->middleware(['permission:manage_settings']);
     // My routes
     Route::livewire('my/orders', 'pages::dashboard.order.index')->name('my.orders.index')->middleware('permission:view_any_own_orders');
     Route::get('my/orders/{id}/show', [OrderController::class, 'show'])->name('my.orders.show')->middleware('permission:view_own_order');
@@ -109,6 +105,7 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
       Route::livewire('/', 'pages::dashboard.shipping.index')->name('index')->middleware('permission:view_any_shippings');
       Route::get('/export', [ShippingController::class, 'export'])->name('export');
     });
+    Route::livewire('shippings/rates', 'pages::admin.shipping-rates.index')->name('shippingsRates')->middleware('permission:view_shipping_rates');
 
     // Model states & types routes
     Route::prefix('states-types')->group(function () {
