@@ -1,19 +1,20 @@
 @php
-  $cart = auth()->user()?->cart;
+  $user = auth()->user();
+  $cart = $user?->cart;
 @endphp
-<input type="checkbox" id="toggle-category" class="hidden peer/category" />
 <input type="checkbox" id="toggle-cart" class="hidden peer/cart" />
 
 <header class="sticky top-0 left-0 z-30 text-slate-200 bg-[oklch(0.33_0.09_253.09)] border-b-4 border-cyan-700/30">
   <div class="w-full max-w-7xl px-3 py-2 mx-auto flex items-center justify-between md:px-6 xl:gap-5">
     <div class="flex items-center flex-wrap gap-3 py-3 px-2">
       <a href="{{ route('home') }}" class="flex flex-wrap gap-2 items-center">
-        <img src="{{ asset('images/logo/logo.jpg') }}" alt="logo" width="40px" class="rounded-md">
+        <img src="{{ asset('images/logo/logo.jpg') }}" alt="{{ config('app.name', 'Comercio') }}" width="40"
+          height="40" class="rounded-md">
         <span class="font-semibold text-lg">{{ config('app.name', 'Comercio') }}</span>
       </a>
     </div>
     <input type="checkbox" id="toggle-nav" class="hidden peer/nav" />
-    <nav
+    <nav aria-expanded="true"
       class="fixed z-10 -top-full left-0 hidden p-3 bg-sky-950 peer-checked/nav:block peer-checked/nav:h-screen peer-checked/nav:w-full peer-checked/nav:top-0 peer-checked/nav:sm:h-auto peer-checked/nav:sm:w-auto sm:p-0 sm:sticky sm:top-0 sm:z-0 sm:block sm:grow sm:bg-transparent sm:dark:bg-transparent">
       <label for="toggle-nav"
         class="absolute top-2 right-2 p-2 hover:text-blue-200 hover:bg-white/10 rounded-md cursor-pointer sm:hidden">
@@ -25,16 +26,8 @@
       </label>
       <ul
         class="h-full flex flex-col items-center justify-center gap-4 text-lg sm:flex-row sm:justify-between sm:gap-2 sm:text-base">
-        <li class="w-full rounded-lg hover:bg-cyan-800/50 sm:w-max sm:ms-4 sm:me-auto md:m-0 ">
-          <div>
-            <label for="toggle-category" class="p-3 flex items-center justify-center gap-3 cursor-pointer sm:py-2">
-              <span class="font-semibold">Categorias</span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-                  stroke-width="1.5" d="M18 9s-4.419 6-6 6s-6-6-6-6" color="currentColor" />
-              </svg>
-            </label>
-          </div>
+        <li class="w-full rounded-lg sm:w-max">
+          <x-_partials.header.categories :categories="$categories" :offers="$offers" />
         </li>
         <li
           class="flex items-center justify-center rounded-lg lg:grow hover:bg-white/10 has-checked:bg-white/10 lg:hover:bg-transparent lg:has-checked:bg-transparent">
@@ -71,10 +64,7 @@
               <x-icons.user class="size-6" />
               <span class="sm:hidden lg:inline">
                 @auth
-                  @php
-                    $user = auth()->user();
-                  @endphp
-                  {{ $user->surname[0] . $user->name[0] }}
+                  {{ strtoupper(substr($user->surname ?? '', 0, 1) . substr($user->name ?? '', 0, 1)) }}
                 @else
                   Mi Cuenta
                 @endauth
@@ -110,49 +100,6 @@
   </div>
 </header>
 
-<!-- categorias -->
-<aside
-  class="fixed top-0 -left-full z-30 w-full h-screen flex flex-col bg-sky-950 text-white sm:pt-18 sm:w-96 sm:z-20 peer-checked/category:left-0 transition-all duration-300">
-  <section class="py-4 px-3 flex shrink-0 border-b-2 border-sky-900/40">
-    <h2 class="grow text-center text-xl font-semibold">Categorias</h2>
-    <label for="toggle-category" class="hover:text-blue-200 hover:bg-white/10 rounded-lg cursor-pointer">
-      <x-icons.x />
-    </label>
-  </section>
-  <div class="flex-1 px-3 my-2 overflow-y-auto scrollbar-thin scrollbar-thumb-white scrollbar-track-transparent">
-    <ul class="grid content-start gap-2">
-      @if ($offers->isNotEmpty())
-        <li class="border-b border-white/20">
-          <input type="checkbox" id="ofertas-check" class="hidden peer/ofertas">
-          <label for="ofertas-check"
-            class="px-5 py-2 mb-2 flex items-center justify-between text-lg rounded-lg cursor-pointer hover:bg-sky-800/50">
-            Ofertas
-            <span class="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-                <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-                  stroke-width="2.5" d="m7 10l5 5m0 0l5-5" />
-              </svg>
-            </span>
-          </label>
-          <div class="px-8 mb-2 hidden bg-sky-900 rounded-lg sm:w-full peer-checked/ofertas:block">
-            <ul class="py-5 grid content-start gap-3">
-              @foreach ($offers as $offer)
-                <li>
-                  <x-buttons.link href="{{ route('product.index', ['offer_id' => $offer->id]) }}"
-                    class="block text-lg hover:text-sky-400">
-                    {{ $offer->name }}
-                  </x-buttons.link>
-                </li>
-              @endforeach
-            </ul>
-          </div>
-        </li>
-      @endif
-
-      <x-sections.category-tree :categories="$categories" />
-    </ul>
-  </div>
-</aside>
 @if (!Route::is('cart.index'))
   <!-- carrito -->
   <dialog id="aside-cart"
@@ -209,33 +156,3 @@
     </div>
   </dialog>
 @endif
-
-<div class="absolute top-20 right-5 z-10 w-max">
-  @session('success')
-    <div
-      class="relative flex items-center w-xs p-4 space-x-4 text-sm rounded-lg shadow-sm text-green-300 bg-green-600/90 animate-[800ms_ease-in-out_5s_fadeOut]"
-      role="alert">
-      <span class="text-green-300">
-        <x-icons.success class="size-6" />
-      </span>
-      <p class="grow font-medium text-white">{{ $value }}</p>
-      <button class="p-1 rounded-md text-green-300 hover:bg-green-300/20 cursor-pointer" type="button">
-        <x-icons.x class="size-6" />
-      </button>
-    </div>
-  @endsession
-
-  @session('error')
-    <div
-      class="relative flex items-center w-xs p-4 space-x-4 text-sm rounded-lg shadow-sm text-red-300 bg-red-600/90 animate-[800ms_ease-in-out_5s_fadeOut]"
-      role="alert">
-      <span class="text-red-300">
-        <x-icons.success class="size-6" />
-      </span>
-      <p class="grow font-medium text-white">{{ $value }}</p>
-      <button class="p-1 rounded-md text-red-300 hover:bg-red-300/20 cursor-pointer" type="button">
-        <x-icons.x class="size-6" />
-      </button>
-    </div>
-  @endsession
-</div>
