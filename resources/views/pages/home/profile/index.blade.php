@@ -45,7 +45,7 @@
             <p>Información personal</p>
           </div>
           <span>
-            <x-icons.arrow-right class="size-4" />
+            <x-icons.arrowRight class="size-4" />
           </span>
         </div>
         <div class="flex justify-between">
@@ -59,7 +59,7 @@
             <p>Configuración de seguridad</p>
           </div>
           <span>
-            <x-icons.arrow-right class="size-4" />
+            <x-icons.arrowRight class="size-4" />
           </span>
         </div>
         <div class="flex justify-between">
@@ -70,7 +70,7 @@
             <p>Actividad de la cuenta</p>
           </div>
           <span>
-            <x-icons.arrow-right class="size-4" />
+            <x-icons.arrowRight class="size-4" />
           </span>
         </div>
       </section>
@@ -107,7 +107,7 @@
             <div class="flex items-center md:w-50 md:justify-end">
               <button type="button" @click="openProfile = true; section = 'personal'"
                 class="px-3 py-1 cursor-pointer hover:text-white">
-                <x-icons.arrow-right class="size-6" />
+                <x-icons.arrowRight class="size-6" />
               </button>
             </div>
           </li>
@@ -119,7 +119,7 @@
             <div class="flex items-center md:w-50 md:justify-end">
               <button type="button" @click="openProfile = true; section = 'personal'"
                 class="px-3 py-1 cursor-pointer hover:text-white">
-                <x-icons.arrow-right class="size-6" />
+                <x-icons.arrowRight class="size-6" />
               </button>
             </div>
           </li>
@@ -131,7 +131,7 @@
             <div class="flex items-center md:w-50 md:justify-end">
               <button type="button" @click="openProfile = true; section = 'personal'"
                 class="px-3 py-1 cursor-pointer hover:text-white">
-                <x-icons.arrow-right class="size-6" />
+                <x-icons.arrowRight class="size-6" />
               </button>
             </div>
           </li>
@@ -143,7 +143,7 @@
             <div class="flex items-center md:w-50 md:justify-end">
               <button type="button" class="px-3 py-1 cursor-pointer hover:text-white"
                 @click="openProfile = true; section = 'address'">
-                <x-icons.arrow-right class="size-6" />
+                <x-icons.arrowRight class="size-6" />
               </button>
             </div>
           </li>
@@ -155,7 +155,7 @@
             <div class="flex items-center md:w-50 md:justify-end">
               <button type="button" class="px-3 py-1 cursor-pointer hover:text-white"
                 @click="openProfile = true; section = 'addresses'">
-                <x-icons.arrow-right class="size-6" />
+                <x-icons.arrowRight class="size-6" />
               </button>
             </div>
           </li>
