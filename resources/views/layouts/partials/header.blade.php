@@ -2,12 +2,11 @@
   $user = auth()->user();
   $cart = $user?->cart;
 @endphp
-<input type="checkbox" id="toggle-cart" class="hidden peer/cart" />
 
 <header class="sticky top-0 left-0 z-30 text-slate-200 bg-[oklch(0.33_0.09_253.09)] border-b-4 border-cyan-700/30">
   <div class="w-full max-w-7xl px-3 py-2 mx-auto flex items-center justify-between md:px-6 xl:gap-5">
     <div class="flex items-center flex-wrap gap-3 py-3 px-2">
-      <a href="{{ route('home') }}" class="flex flex-wrap gap-2 items-center">
+      <a href="{{ route('home') }}" class="flex flex-wrap gap-2 items-center" wire:navigate>
         <img src="{{ asset('images/logo/logo.jpg') }}" alt="{{ config('app.name', 'Comercio') }}" width="40"
           height="40" class="rounded-md">
         <span class="font-semibold text-lg">{{ config('app.name', 'Comercio') }}</span>
@@ -47,47 +46,47 @@
         </li>
         @if (!Route::is('cart.index'))
           <li class="w-full rounded-lg hover:bg-white/10 sm:w-max">
-            <button onclick="openModal('aside-cart')"
-              class="w-full p-3 flex items-center justify-center gap-3 sm:py-2 sm:gap-1 cursor-pointer">
-              <x-icons.cart class="size-6" />
-              <span class="sm:hidden">Mi carrito</span>
-              @if ($cart)
-                <livewire:_partials.cart-qty :startText="'('" :endText="')'" />
-              @endif
-            </button>
+            <x-_partials.header.cart :cart="$cart" />
           </li>
         @endif
-        <li class="relative w-full rounded-lg hover:bg-white/10 has-checked:bg-white/10 sm:w-max">
-          <input type="checkbox" id="toggle-perf" class="peer/perfil hidden" />
-          <label for="toggle-perf" class="inline-block w-full p-3 cursor-pointer sm:py-2">
-            <div class="flex items-center justify-center gap-3">
+        @guest
+          <li class="w-full rounded-lg hover:bg-white/10 sm:w-max">
+            <x-_partials.header.login-modal />
+          </li>
+        @else
+          @php
+            $user = auth()->user();
+            $initials = mb_substr($user->surname ?? '', 0, 1) . mb_substr($user->name ?? '', 0, 1);
+          @endphp
+          <li x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false"
+            class="relative w-full rounded-lg hover:bg-white/10 sm:w-max">
+            <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
+              class="w-full p-3 flex items-center justify-center gap-3 cursor-pointer sm:py-2">
               <x-icons.user class="size-6" />
-              <span class="sm:hidden lg:inline">
-                @auth
-                  {{ strtoupper(substr($user->surname ?? '', 0, 1) . substr($user->name ?? '', 0, 1)) }}
-                @else
-                  Mi Cuenta
-                @endauth
-              </span>
+              <span>{{ $initials }}</span>
+              <x-icons.arrowBottom ::class="{ 'rotate-180': expanded }" class="size-4 transition-transform duration-200" />
+            </button>
+
+            <div x-cloak x-show="open" x-transition:enter="transition ease-out duration-200"
+              x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
+              x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0"
+              x-transition:leave-end="opacity-0 -translate-y-2"
+              class="absolute top-full left-1/2 z-30 mt-2 w-52 -translate-x-1/2 overflow-hidden rounded-lg bg-cyan-800 shadow-lg divide-y divide-cyan-700 sm:left-auto sm:right-0 sm:translate-x-0">
+              <a href="{{ route('dashboard.index') }}"
+                class="block px-4 py-3 text-center hover:bg-cyan-700 hover:text-white transition-colors" wire:navigate>
+                Panel de usuario
+              </a>
+              <form action="{{ route('logout') }}" method="POST">
+                @csrf
+                <button type="submit"
+                  class="w-full px-4 py-3 text-center cursor-pointer
+                 hover:bg-cyan-700 hover:text-white transition-colors">
+                  Desconectarse
+                </button>
+              </form>
             </div>
-          </label>
-          <div
-            class="absolute -top-16 left-1/2 -translate-x-1/2 invisible w-1/2 h-max px-3 py-4 flex flex-col opacity-0 rounded-lg text-center bg-cyan-800 divide-y divide-cyan-700 peer-checked/perfil:visible peer-checked/perfil:opacity-100 peer-checked/perfil:top-16 sm:left-full sm:-translate-x-full sm:w-max transition-all duration-300">
-            @if (Route::has('login'))
-              @auth
-                <a href="{{ route('dashboard.index') }}" class="p-2 hover:text-violet-400">
-                  Panel de usuario</a>
-                <form action="{{ route('logout') }}" method="post">
-                  @csrf
-                  <button type="submit" class="p-2 cursor-pointer hover:text-violet-400">Desconectarse</button>
-                </form>
-              @else
-                <a href="{{ route('login') }}" class="p-2 hover:text-violet-400">Iniciar Sesión</a>
-                <a href="{{ route('register') }}" class="p-2 hover:text-violet-400">Registrarse</a>
-              @endauth
-            @endif
-          </div>
-        </li>
+          </li>
+        @endguest
       </ul>
     </nav>
     <label for="toggle-nav" class="p-2 cursor-pointer sm:hidden">
@@ -99,60 +98,3 @@
     </label>
   </div>
 </header>
-
-@if (!Route::is('cart.index'))
-  <!-- carrito -->
-  <dialog id="aside-cart"
-    class="group fixed inset-0 size-auto max-h-none max-w-none overflow-hidden bg-transparent translate-x-full backdrop:bg-black/30 backdrop:opacity-0 transition-[display,overlay,translate] duration-[400ms,1s] transition-discrete backdrop:transition-opacity backdrop:duration-400 open:translate-x-0 open:backdrop:opacity-100 starting:open:translate-x-full starting:open:backdrop:opacity-0"
-    closedby="any">
-    <div tabindex="0" class="absolute right-0 size-full max-w-md focus:outline-none">
-      <div @class([
-          'h-full flex flex-col overflow-y-auto bg-white shadow-xl',
-          'items-center justify-center gap-3' => !$cart,
-      ])>
-        @if ($cart)
-          <div class="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-            <h2 class="text-lg font-medium text-gray-900">
-              <livewire:_partials.cart-qty :startText="'Mi carrito ('" :endText="' producto/s)'" />
-            </h2>
-            <form method="dialog" class="absolute right-2 top-2 size-12 flex items-center">
-              <button type="submit" class="p-1 text-gray-400 hover:text-gray-500 cursor-pointer">
-                <x-icons.x />
-              </button>
-            </form>
-            <livewire:lists.cart-list />
-          </div>
-
-          <div class="border-t border-gray-200 px-4 py-6 sm:px-6">
-            <livewire:_partials.subtotal />
-            <div class="mt-6">
-              <a href="{{ route('cart.index') }}"
-                class="flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-xs hover:bg-indigo-700">
-                Ver Carrito</a>
-            </div>
-            <div class="mt-6 flex justify-center gap-1 text-sm text-gray-500">
-              <span>o</span>
-              <form method="dialog">
-                <button type="submit"
-                  class="font-medium text-indigo-600 hover:text-indigo-500 underline-offset-4 hover:underline transition-all duration-100">
-                  Continue Comprando
-                  <span aria-hidden="true"> &rarr;</span>
-                </button>
-              </form>
-            </div>
-          </div>
-        @else
-          <p class="font-bold text-2xl">
-            <x-buttons.link href="{{ route('login') }}"
-              class="font-medium text-indigo-600 hover:text-indigo-500">Inicia Sesión</x-buttons.link>
-            <span>para ver el carrito</span>
-          </p>
-          <p>Aún no tienes cuenta?
-            <x-buttons.link href="{{ route('register') }}"
-              class="font-medium text-indigo-600 hover:text-indigo-500">Registrarse</x-buttons.link>
-          </p>
-        @endif
-      </div>
-    </div>
-  </dialog>
-@endif
