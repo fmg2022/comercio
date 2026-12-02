@@ -8,7 +8,7 @@
   @if ($hasChildren)
     <div class="flex items-center gap-2">
       <a href="{{ route('product.index', ['query' => $category->name]) }}" @click="$dispatch('categories-close')"
-        class="grow min-w-0 px-5 py-3 text-lg rounded-lg hover:bg-sky-800/50">
+        class="grow min-w-0 px-5 py-3 text-lg rounded-lg hover:bg-sky-800/50" wire:navigate>
         {{ $category->name }}
       </a>
       <button type="button" @click="expanded = !expanded" :aria-expanded="expanded"
@@ -28,7 +28,7 @@
     </div>
   @else
     <a href="{{ route('product.index', ['categories' => [$category->id]]) }}" @click="$dispatch('categories-close')"
-      class="block px-5 py-3 text-lg rounded-lg hover:bg-sky-800/50 hover:text-sky-300">
+      class="block px-5 py-3 text-lg rounded-lg hover:bg-sky-800/50 hover:text-sky-300" wire:navigate>
       {{ $category->name }}
     </a>
   @endif

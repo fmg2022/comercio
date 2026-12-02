@@ -33,7 +33,7 @@
   <!-- Page Header -->
   @include('layouts.partials.header')
   <!-- Page Content -->
-  <main class="grow w-full max-w-7xl mx-auto sm:px-3 md:px-6 lg:px-10">
+  <main class="grow w-full max-w-7xl mx-auto sm:px-3 md:px-6 lg:px-10" wire:transition.navigate>
     @isset($slot)
       {{ $slot }}
     @else

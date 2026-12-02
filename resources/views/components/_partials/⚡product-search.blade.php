@@ -15,7 +15,7 @@ new class extends Component {
             return;
         }
 
-        $this->redirectRoute('product.index', ['query' => $term]);
+        $this->redirectRoute('product.index', ['query' => $term], navigate: true);
     }
 
     public function searchSuggestion(string $name): void

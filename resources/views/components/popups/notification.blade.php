@@ -63,24 +63,19 @@ notify(
           <template x-if="type === 'success'">
             <x-icons.success class="size-5 text-green-600" />
           </template>
-
           <template x-if="type === 'error'">
             <x-icons.error class="size-5 text-red-600" />
           </template>
-
           <template x-if="type === 'warning'">
             <x-icons.warning class="size-5 text-yellow-600" />
           </template>
-
           <template x-if="type === 'info'">
             <x-icons.info class="size-5 text-blue-600" />
           </template>
         </div>
-
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium" x-text="message"></p>
         </div>
-
         <button type="button" @click="close()" class="shrink-0 rounded-md p-1 transition hover:bg-black/10"
           aria-label="Cerrar notificación">
           <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -88,8 +83,6 @@ notify(
           </svg>
         </button>
       </div>
-
-      {{-- Barra de tiempo --}}
       <div class="h-1 bg-black/5">
         <div class="h-full transition-[width] linear"
           :class="{

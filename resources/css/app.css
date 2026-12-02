@@ -9,3 +9,25 @@ body {
 [x-cloak] {
   display: none !important;
 }
+
+@keyframes navigate-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes navigate-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+html:active-view-transition-type(navigate)::view-transition-old(livewire-navigate) {
+  animation: navigate-out 150ms ease-in both;
+}
+
+html:active-view-transition-type(navigate)::view-transition-new(livewire-navigate) {
+  animation: navigate-in 200ms ease-out both;
+}
