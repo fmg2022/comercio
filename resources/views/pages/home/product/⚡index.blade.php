@@ -3,12 +3,12 @@
 use App\Models\{Brand, Category, Offer, Product};
 use App\Services\ProductSearchService;
 use Illuminate\Support\Collection;
-use Livewire\Attributes\{Url, Validate};
+use Livewire\Attributes\{Computed, Url, Validate};
 use Livewire\Component;
 
 new class extends Component {
     public array $categoriesNav, $sorts, $containersProduct;
-    public Collection $brandsProducts, $categoriesProduct, $offers, $products;
+    public Collection $brandsProducts, $categoriesProduct, $products;
 
     #[Url(as: 'query')]
     #[Validate('nullable|string|max:255')]
@@ -28,128 +28,111 @@ new class extends Component {
     public array $selectedContainer = [];
 
     #[Url(as: 'sort', history: true)]
-    public ?string $selectedSort = null;
+    public string $selectedSort = 'Más vendidos';
 
     #[Url(as: 'display', history: true)]
     public string $selectedDisplay = 'grilla';
 
-    // Productos originales (sin filtrar)
-    public Collection $originalProducts;
+    public Collection $originalProducts, $filteredProducts;
 
-    public function boot()
-    {
-        $this->offers = Offer::with(['offerTemplate:id,name,offer_type_id,buy_qty,pay_qty', 'offerTemplate.offerType:id,slug,name'])
-            ->active()
-            ->get()
-            ->keyBy('id');
-
-        $this->sorts = ['Más vendidos', 'Menor precio', 'Mayor precio', 'A-Z', 'Z-A'];
-    }
     public function mount(ProductSearchService $service)
     {
-        if ($this->query) {
+        $this->sorts = ['Más vendidos', 'Menor precio', 'Mayor precio', 'A-Z', 'Z-A'];
+
+        $this->selectedDisplay = in_array($this->selectedDisplay, ['grilla', 'list'], true) ? $this->selectedDisplay : 'grilla';
+
+        if ($this->query !== '') {
             $this->search($service);
-        } elseif ($this->offerId) {
+        } elseif ($this->offerId !== null) {
             $this->getByOffer($service);
+        } elseif (!empty($this->selectedCategories)) {
+            $this->getByCategories($service);
         } else {
-            return redirect()->route('home');
+            $this->redirectRoute('home');
+            return;
         }
 
         $this->originalProducts = $this->products;
+        $this->originalProducts->loadCount([
+            'orders' => fn($query) => $query->paid(),
+        ]);
+        $this->selectedSort = in_array($this->selectedSort, $this->sorts, true) ? $this->selectedSort : 'Más vendidos';
 
-        if (!empty($this->selectedCategories) || !empty($this->selectedBrands) || !empty($this->selectedContainer)) {
-            $this->applyFilters();
-        }
-
-        if (!empty($this->selectedSort) && $this->products->isNotEmpty()) {
-            $this->applySorting();
-        }
-    }
-
-    public function updatedSelectedCategories()
-    {
         $this->applyFilters();
-        $this->applySorting();
     }
 
-    public function updatedSelectedBrands()
+    #[Computed]
+    public function offers()
     {
+        return Offer::with(['offerTemplate:id,name,offer_type_id,buy_qty,pay_qty', 'offerTemplate.offerType:id,slug,name'])
+            ->active()
+            ->get()
+            ->keyBy('id');
+    }
+
+    public function updated(string $property): void
+    {
+        $property = explode('.', $property, 2)[0];
+
+        match ($property) {
+            'selectedCategories', 'selectedBrands', 'selectedContainer' => $this->applyFilters(),
+            'selectedSort' => $this->applySorting(),
+            'selectedDisplay' => $this->validateDisplay(),
+            default => null,
+        };
+    }
+
+    public function clearFilters(): void
+    {
+        $this->selectedCategories = [];
+        $this->selectedBrands = [];
+        $this->selectedContainer = [];
+
         $this->applyFilters();
-        $this->applySorting();
     }
-
-    public function updatedSelectedContainer()
-    {
-        $this->applyFilters();
-        $this->applySorting();
-    }
-
-    public function updatedSelectedSort()
-    {
-        $this->applySorting();
-    }
-
-    public function updatedSelectedDisplay() {}
 
     //  --- Métodos privados auxiliares ---
     protected function applyFilters(): void
     {
-        if (empty($this->selectedCategories) && empty($this->selectedBrands) && empty($this->selectedContainer)) {
-            $this->products = $this->originalProducts;
-        } else {
-            $this->products = $this->originalProducts
-                ->filter(function ($product) {
-                    $matchCategory = empty($this->selectedCategories) || in_array($product->category_id, $this->selectedCategories);
+        $categoryIds = !empty($this->selectedCategories) ? Category::whereIn('name', $this->selectedCategories)->whereDoesntHave('children')->pluck('id')->all() : [];
 
-                    $matchBrand = empty($this->selectedBrands) || in_array($product->brand_id, $this->selectedBrands);
-
-                    $matchContainer = empty($this->selectedContainer) || in_array($product->container, $this->selectedContainer);
-
-                    return $matchCategory && $matchBrand && $matchContainer;
-                })
-                ->values();
-        }
+        $this->filteredProducts = $this->originalProducts->filter(fn($product) => (empty($categoryIds) || in_array($product->category_id, $categoryIds)) && (empty($this->selectedBrands) || in_array($product->brand_id, $this->selectedBrands)) && (empty($this->selectedContainer) || in_array($product->container, $this->selectedContainer)))->values();
 
         $this->updateNavigation();
+        $this->applySorting();
     }
 
     protected function updateNavigation(): void
     {
-        // --- Construir categoriesNav ---
-        $nav[] = $this->categoriesNav[0];
+        $nav = [$this->categoriesNav[0] ?? null];
 
         if (!empty($this->selectedCategories)) {
-            $categoryNames = Category::whereIn('id', $this->selectedCategories)->pluck('name')->toArray();
-            $nav = array_merge($nav, $categoryNames);
+            $nav = [];
+            $categories = Category::whereIn('name', $this->selectedCategories)->get();
+            foreach ($categories as $category) {
+                $nav = array_merge($nav, array_values($category->breadcrumbs()));
+            }
         }
-
         if (!empty($this->selectedBrands)) {
-            $brandNames = Brand::whereIn('id', $this->selectedBrands)->pluck('name')->toArray();
-            $nav = array_merge($nav, $brandNames);
+            $nav = array_merge($nav, $this->brandsProducts->whereIn('id', $this->selectedBrands)->pluck('name')->all());
         }
-
         if (!empty($this->selectedContainer)) {
-            $containerNames = Product::whereIn('container', $this->selectedContainer)->pluck('container')->unique()->toArray();
-            $nav = array_merge($nav, $containerNames);
+            $nav = array_merge($nav, array_intersect($this->containersProduct, $this->selectedContainer));
         }
-
-        $this->categoriesNav = $nav;
+        $this->categoriesNav = array_values(array_unique($nav));
     }
 
     protected function applySorting(): void
     {
-        $this->products->loadCount([
-            'orders' => function (\Illuminate\Database\Eloquent\Builder $query) {
-                $query->paid();
-            },
-        ]);
-        $this->products = match ($this->selectedSort) {
-            'Más vendidos' => $this->products->sortByDesc('orders_count'),
-            'Menor precio' => $this->products->sortBy('price'),
-            'Mayor precio' => $this->products->sortByDesc('price'),
-            'A-Z' => $this->products->sortBy('name'),
-            'Z-A' => $this->products->sortByDesc('name'),
-            default => $this->products,
+        $sort = in_array($this->selectedSort, $this->sorts, true) ? $this->selectedSort : 'Más vendidos';
+        $this->selectedSort = $sort;
+
+        $this->products = match ($sort) {
+            'Más vendidos' => $this->filteredProducts->sortBy([['orders_count', 'desc'], ['name', 'asc']]),
+            'Menor precio' => $this->filteredProducts->sortBy([['price', 'asc'], ['name', 'asc']]),
+            'Mayor precio' => $this->filteredProducts->sortBy([['price', 'desc'], ['name', 'asc']]),
+            'A-Z' => $this->filteredProducts->sortBy('name'),
+            'Z-A' => $this->filteredProducts->sortByDesc('name'),
         };
 
         $this->products = $this->products->values();
@@ -166,49 +149,63 @@ new class extends Component {
 
     protected function getByOffer(ProductSearchService $service): void
     {
-        $offer = Offer::findOrFail($this->offerId);
-
-        $this->products = $service->getProductsByOffer($this->offerId);
+        $offer = Offer::with('offerTemplate:id,name')->findOrFail($this->offerId);
+        $this->products = $service->getProductsByOffer($offer->id);
         $this->categoriesNav = [$offer->offerTemplate->name];
         $this->brandsProducts = $service->getRelatedBrands($this->products);
         $this->categoriesProduct = $service->getRelatedCategories($this->products);
         $this->containersProduct = $this->products->pluck('container')->unique()->toArray();
     }
+
+    protected function getByCategories(ProductSearchService $service): void
+    {
+        $this->categoriesNav = [$this->selectedCategories[0]];
+        $this->products = $service->getProductsByCategories($this->selectedCategories);
+        $this->brandsProducts = $service->getRelatedBrands($this->products);
+        $this->categoriesProduct = $service->getRelatedCategories($this->products);
+        $this->containersProduct = $this->products->pluck('container')->unique()->toArray();
+    }
+
+    protected function validateDisplay(): void
+    {
+        if (!in_array($this->selectedDisplay, ['grilla', 'list'], true)) {
+            $this->selectedDisplay = 'grilla';
+        }
+    }
 };
 ?>
 
-<div>
+<div x-data="{ filtersOpen: false }">
   <x-breadcrumbs.categories :categoriesNav="$categoriesNav" />
-  @if ($products->isNotEmpty())
-    <div
+  @if ($originalProducts->isNotEmpty())
+    <div x-data="{ sortOpen: false }"
       class="relative w-full px-3 py-2 mb-10 grid grid-cols-3 gap-3 items-center divide-x-2 divide-slate-300 border-b border-slate-300 bg-slate-200/65 rounded-xl">
-      <div>
+      <div class="pe-3">
         <div class="hidden py-2 ms-5 text-base lg:flex lg:justify-start lg:items-baseline lg:gap-4">
           <h3 class="font-semibold">{{ end($categoriesNav) }}</h3>
           <span class="text-gray-500">{{ $products->count() }} productos</span>
         </div>
-        <label for="toggle-filter"
-          class="py-3 me-3 flex items-center justify-center gap-3 cursor-pointer rounded-lg hover:bg-slate-800/10 lg:hidden">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-            <path fill="currentColor"
-              d="M13.75 2.25a.75.75 0 0 1 .75.75v4A.75.75 0 0 1 13 7V5.75H3a.75.75 0 0 1 0-1.5h10V3a.75.75 0 0 1 .75-.75M17.25 5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75m-6.5 4.25a.75.75 0 0 1 .75.75v1.25H21a.75.75 0 0 1 0 1.5h-9.5V14a.75.75 0 0 1-1.5 0v-4a.75.75 0 0 1 .75-.75M2.25 12a.75.75 0 0 1 .75-.75h4a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75m11.5 4.25a.75.75 0 0 1 .75.75v4a.75.75 0 0 1-1.5 0v-1.25H3a.75.75 0 0 1 0-1.5h10V17a.75.75 0 0 1 .75-.75m3.5 2.75a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75" />
+        <button type="button" @click="filtersOpen = true" aria-label="Abrir filtros"
+          class="w-full py-3 flex items-center justify-center gap-3 cursor-pointer rounded-lg transition hover:bg-slate-800/10 lg:hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M7 12h10m-7 6h4" />
           </svg>
           <span class="hidden sm:inline">Filtrar por</span>
-        </label>
+        </button>
       </div>
       <div class="pe-3">
-        <label for="toggle-sort"
-          class="py-3 flex items-center justify-center gap-3 cursor-pointer rounded-lg hover:bg-slate-800/10">
+        <button type="button" @click="sortOpen = !sortOpen" :aria-expanded="sortOpen" aria-controls="sort-options"
+          class="w-full py-3 flex items-center justify-center gap-3 cursor-pointer rounded-lg hover:bg-slate-800/10">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
             <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M7 3v18m3-15L7 3L4 6m16 12l-3 3l-3-3m3 3V3" />
           </svg>
-          <span class="hidden sm:inline">Ordernar por</span>
-        </label>
+          <span class="hidden sm:inline">Ordenar por</span>
+        </button>
       </div>
       <div class="pe-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <span class="hidden sm:grid sm:place-content-center md:px-2">Ver en</span>
-        <!-- Falta agregar funcionalidad de aplicar estilos en el estado checked a las tarjetas de los productos -->
         <label
           class="py-3 flex items-center justify-center cursor-pointer rounded-lg has-checked:bg-slate-800/10 has-checked:pointer-events-none hover:bg-slate-800/10">
           <input type="radio" name="display" class="hidden" value="list" wire:model.live="selectedDisplay">
@@ -219,7 +216,7 @@ new class extends Component {
         </label>
         <label
           class="py-3 flex items-center justify-center cursor-pointer rounded-lg has-checked:bg-slate-800/10 has-checked:pointer-events-none hover:bg-slate-800/10">
-          <input type="radio" name="display" class="hidden" value="grilla" wire:model.live="selectedDisplay" checked>
+          <input type="radio" name="display" class="hidden" value="grilla" wire:model.live="selectedDisplay">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
             <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M2 18c0-1.54 0-2.31.347-2.876c.194-.317.46-.583.777-.777C3.689 14 4.46 14 6 14s2.31 0 2.876.347c.317.194.583.46.777.777C10 15.689 10 16.46 10 18s0 2.31-.347 2.877c-.194.316-.46.582-.777.776C8.311 22 7.54 22 6 22s-2.31 0-2.876-.347a2.35 2.35 0 0 1-.777-.776C2 20.31 2 19.54 2 18m12 0c0-1.54 0-2.31.347-2.876c.194-.317.46-.583.777-.777C15.689 14 16.46 14 18 14s2.31 0 2.877.347c.316.194.582.46.776.777C22 15.689 22 16.46 22 18s0 2.31-.347 2.877a2.36 2.36 0 0 1-.776.776C20.31 22 19.54 22 18 22s-2.31 0-2.876-.347a2.35 2.35 0 0 1-.777-.776C14 20.31 14 19.54 14 18M2 6c0-1.54 0-2.31.347-2.876c.194-.317.46-.583.777-.777C3.689 2 4.46 2 6 2s2.31 0 2.876.347c.317.194.583.46.777.777C10 3.689 10 4.46 10 6s0 2.31-.347 2.876c-.194.317-.46.583-.777.777C8.311 10 7.54 10 6 10s-2.31 0-2.876-.347a2.35 2.35 0 0 1-.777-.777C2 8.311 2 7.54 2 6m12 0c0-1.54 0-2.31.347-2.876c.194-.317.46-.583.777-.777C15.689 2 16.46 2 18 2s2.31 0 2.877.347c.316.194.582.46.776.777C22 3.689 22 4.46 22 6s0 2.31-.347 2.876c-.194.317-.46.583-.776.777C20.31 10 19.54 10 18 10s-2.31 0-2.876-.347a2.35 2.35 0 0 1-.777-.777C14 8.311 14 7.54 14 6"
@@ -227,15 +224,18 @@ new class extends Component {
           </svg>
         </label>
       </div>
-
-      <input type="checkbox" id="toggle-sort" class="hidden peer/order" />
-      <section
-        class="absolute top-18 left-1/2 -translate-x-1/2 z-10 hidden w-fit min-w-xs px-4 pt-4 pb-8 bg-sky-800 text-white rounded-xl shadow-xl/20 peer-checked/order:block">
+      <section x-cloak x-show="sortOpen" x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0"
+        x-transition:leave-end="opacity-0 translate-y-2" @click.outside="sortOpen = false"
+        @keydown.escape.window="sortOpen = false"
+        class="absolute top-18 left-1/2 -translate-x-1/2 z-10 w-fit min-w-xs px-4 pt-4 pb-8 bg-sky-800 text-white rounded-xl shadow-xl/20">
         <div class="relative">
-          <label for="toggle-sort"
-            class="absolute top-0 right-0 hover:text-blue-200 hover:bg-white/10 rounded-lg cursor-pointer">
+          <button type="button" @click="sortOpen = false"
+            class="absolute top-0 right-0 hover:text-blue-200 hover:bg-white/10 rounded-lg cursor-pointer"
+            aria-label="Cerrar ordenamiento">
             <x-icons.x />
-          </label>
+          </button>
         </div>
         <div class="mt-8">
           <div class="px-4 flex flex-col gap-1 max-h-52 overflow-y-auto scroll-smooth scrollbar-thin space-y-1"
@@ -243,8 +243,8 @@ new class extends Component {
             @foreach ($sorts as $sort)
               <label
                 class="w-full p-3 rounded-xl hover:bg-white/10 has-checked:bg-white/10 has-checked:text-sky-300 cursor-pointer">
-                <input type="radio" name="sort[]" value="{{ $sort }}" class="hidden"
-                  wire:model.live="selectedSort" wire:key="sort-{{ $sort }}">
+                <input type="radio" name="sort" value="{{ $sort }}" class="hidden"
+                  wire:model.live="selectedSort" wire:key="sort-{{ $sort }}" @change="sortOpen = false">
                 {{ $sort }}
               </label>
             @endforeach
@@ -254,76 +254,128 @@ new class extends Component {
     </div>
   @endif
   <section class="relative px-3 pb-6 mb-8 lg:flex lg:gap-10">
-    @if ($products->isNotEmpty())
-      <input type="checkbox" id="toggle-filter" class="hidden peer/filter" />
-      <aside
-        class="absolute top-0 left-[5%] z-20 hidden w-[90%] px-4 pt-4 pb-8 bg-sky-800 text-white rounded-xl lg:z-0 lg:static lg:w-72 lg:block lg:h-max lg:shadow-xl/20 peer-checked/filter:block">
-        <div class="relative">
-          <label for="toggle-filter"
-            class="absolute top-0 right-0 hover:text-blue-200 hover:bg-white/10 rounded-lg cursor-pointer lg:hidden">
+    @if ($originalProducts->isNotEmpty())
+      <div x-cloak x-show="filtersOpen" x-transition.opacity.duration.200ms @click="filtersOpen = false"
+        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden" aria-hidden="true"></div>
+      <aside :class="{ 'translate-x-0!': filtersOpen }"
+        class=" fixed inset-y-0 left-0 z-50 flex h-full w-[min(88%,340px)] flex-col -translate-x-full transition-transform duration-300 ease-in-out bg-sky-950 text-white shadow-2xl lg:sticky lg:top-24 lg:z-0 lg:h-[calc(100vh-7rem)] lg:w-72 lg:shrink-0 lg:translate-x-0 lg:rounded-xl lg:bg-sky-800 lg:shadow-lg"
+        aria-label="Filtros de productos" @keydown.escape.window="filtersOpen = false">
+        <div class="px-5 py-4 flex shrink-0 items-center justify-between border-b border-white/15">
+          <div>
+            <h3 class="text-lg font-bold">Filtrar productos</h3>
+            <p class="mt-0.5 text-xs text-sky-200">
+              Refiná tu búsqueda
+            </p>
+          </div>
+          <button type="button" @click="filtersOpen = false"
+            class="rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/50 lg:hidden"
+            aria-label="Cerrar filtros">
             <x-icons.x />
-          </label>
+          </button>
         </div>
-        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-1" wire:loading.class="pointer-events-none">
-          <div class="ps-4">
-            <h4
-              class="w-full py-1 px-3 mb-2 text-lg font-semibold text-center border-b
-          border-white/20 lg:text-center">
-              Categorias
-            </h4>
-            <div
-              class="flex flex-col gap-1 max-h-52 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white">
-              @forelse ($categoriesProduct as $category)
-                <x-inputs.checkbox wire:model.live.debounce.250ms="selectedCategories" wire:loading.attr="disabled"
-                  wire:key="category-{{ $category->id }}" value="{{ $category->id }}" :labelClass="'font-semibold'"
-                  :labelFor="'checkbox_c' . $category->id">
-                  {{ $category->name }}
-                </x-inputs.checkbox>
-              @empty
-                <p class="text-center text-slate-200 text-sm">No hay categorias disponibles</p>
-              @endforelse
-            </div>
+        <div
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/30"
+          wire:loading.class="pointer-events-none opacity-60"
+          wire:target="selectedCategories, selectedBrands, selectedContainer">
+          <div class="flex flex-col gap-5">
+            <section>
+              <h4
+                class="mb-3 flex items-center justify-between border-b border-white/20 pb-2 text-sm font-bold uppercase tracking-wide">
+                Categorías
+                <span class="text-xs font-normal normal-case text-sky-200">
+                  {{ count($selectedCategories) ?: '' }}
+                </span>
+              </h4>
+              <div class="flex max-h-56 flex-col gap-1 overflow-y-auto pe-2 scrollbar-thin">
+                @forelse ($categoriesProduct as $category)
+                  <x-inputs.checkbox wire:model.live.debounce.250ms="selectedCategories" wire:loading.attr="disabled"
+                    wire:key="category-{{ $category->id }}" value="{{ $category->name }}" :labelClass="'font-medium text-sm'"
+                    :labelFor="'checkbox_c' . $category->id">
+                    {{ $category->name }}
+                  </x-inputs.checkbox>
+                @empty
+                  <p class="py-3 text-center text-sm text-sky-200">
+                    No hay categorías disponibles
+                  </p>
+                @endforelse
+              </div>
+            </section>
+            <section>
+              <h4
+                class="mb-3 flex items-center justify-between border-b border-white/20 pb-2 text-sm font-bold uppercase tracking-wide">
+                Marcas
+                <span class="text-xs font-normal normal-case text-sky-200">
+                  {{ count($selectedBrands) ?: '' }}
+                </span>
+              </h4>
+              <div class="flex max-h-56 flex-col gap-1 overflow-y-auto pe-2 scrollbar-thin">
+                @forelse ($brandsProducts as $brand)
+                  <x-inputs.checkbox wire:model.live.debounce.250ms="selectedBrands" wire:loading.attr="disabled"
+                    wire:key="brand-{{ $brand->id }}" value="{{ $brand->id }}" :labelClass="'font-medium text-sm'"
+                    :labelFor="'checkbox_b' . $brand->id">
+                    {{ $brand->name }}
+                  </x-inputs.checkbox>
+                @empty
+                  <p class="py-3 text-center text-sm text-sky-200">
+                    No hay marcas disponibles
+                  </p>
+                @endforelse
+              </div>
+            </section>
+            <section>
+              <h4
+                class="mb-3 flex items-center justify-between border-b border-white/20 pb-2 text-sm font-bold uppercase tracking-wide">
+                Tipo de envase
+                <span class="text-xs font-normal normal-case text-sky-200">
+                  {{ count($selectedContainer) ?: '' }}
+                </span>
+              </h4>
+              <div class="flex max-h-56 flex-col gap-1 overflow-y-auto pe-2 scrollbar-thin">
+                @forelse ($containersProduct as $container)
+                  <x-inputs.checkbox wire:model.live.debounce.250ms="selectedContainer" wire:loading.attr="disabled"
+                    wire:key="container-{{ $container }}" value="{{ $container }}" :labelClass="'font-medium text-sm'"
+                    :labelFor="'checkbox_c' . $container">
+                    {{ $container }}
+                  </x-inputs.checkbox>
+                @empty
+                  <p class="py-3 text-center text-sm text-sky-200">
+                    No hay envases disponibles
+                  </p>
+                @endforelse
+              </div>
+            </section>
           </div>
-          <div class="ps-4">
-            <h4 class="w-full py-1 px-3 mb-2 text-lg font-semibold text-center border-b border-white/20 lg:text-center">
-              Marcas
-            </h4>
-            <div
-              class="flex flex-col gap-1 max-h-52 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white">
-              @forelse ($brandsProducts as $brand)
-                <x-inputs.checkbox wire:model.live.debounce.250ms="selectedBrands" wire:loading.attr="disabled"
-                  wire:key="brand-{{ $brand->id }}" value="{{ $brand->id }}" :labelClass="'font-semibold'" :labelFor="'checkbox_b' . $brand->id">
-                  {{ $brand->name }}
-                </x-inputs.checkbox>
-              @empty
-                <p class="text-center text-slate-200 text-sm">No hay marcas disponibles</p>
-              @endforelse
-            </div>
-          </div>
-          <div class="ps-4">
-            <h4 class="w-full py-1 px-3 mb-2 text-lg font-semibold text-center border-b border-white/20 lg:text-center">
-              Tipo de envase
-            </h4>
-            <div
-              class="flex flex-col gap-1 max-h-52 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white">
-              @forelse ($containersProduct as $container)
-                <x-inputs.checkbox wire:model.live.debounce.250ms="selectedContainer" wire:loading.attr="disabled"
-                  wire:key="container-{{ $container }}" value="{{ $container }}" :labelClass="'font-semibold'"
-                  :labelFor="'checkbox_c' . $container">
-                  {{ $container }}
-                </x-inputs.checkbox>
-              @empty
-                <p class="text-center text-slate-200 text-sm">No hay envases disponibles</p>
-              @endforelse
-            </div>
-          </div>
+        </div>
+        <div class="shrink-0 border-t border-white/15 p-4">
+          <p class="mb-3 text-center text-xs text-sky-200">
+            {{ $products->count() }} productos encontrados
+          </p>
+          @if (count($selectedCategories) || count($selectedBrands) || count($selectedContainer))
+            <button type="button" wire:click="clearFilters" wire:loading.attr="disabled" wire:target="clearFilters"
+              class="px-4 py-3 w-full flex items-center justify-center gap-3 rounded-lg bg-white text-sm font-semibold text-sky-900 transition hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-white/50 disabled:opacity-50 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16">
+                <path d="M0 0h16v16H0z" fill="none" />
+                <path fill="currentColor"
+                  d="M13.76 13.804A1 1 0 0 1 12.78 15H12v-2.5a.5.5 0 0 0-1 0V15h-1v-2.5a.5.5 0 0 0-1 0V15H5v-2.5a.5.5 0 0 0-1 0V15h-.78a1 1 0 0 1-.98-1.196L3 10h10zM8 1a1 1 0 0 1 1 1v5h2a2 2 0 0 1 2 2H3a2 2 0 0 1 2-2h2V2a1 1 0 0 1 1-1" />
+              </svg>
+              <span wire:loading.remove wire:target="clearFilters">
+                Limpiar filtros
+              </span>
+              <span wire:loading wire:target="clearFilters">
+                Limpiando...
+              </span>
+            </button>
+          @endif
         </div>
       </aside>
     @endif
+
     <section
-      class="group h-fit grid [.grilla]:grid-cols-[repeat(auto-fill,minmax(264px,1fr))] [.list]:grid-cols-1 justify-items-center gap-5 lg:grow {{ $selectedDisplay }}">
+      class="relative group h-fit grid [.grilla]:grid-cols-[repeat(auto-fill,minmax(264px,1fr))] [.list]:grid-cols-1 justify-items-center gap-5 lg:grow {{ $selectedDisplay }}">
+      <x-_partials.loading-overlay class="bg-white/75 text-slate-700 rounded-xl"
+        target="selectedCategories, selectedBrands, selectedContainer, selectedSort, selectedDisplay, clearFilters" />
       @forelse ($products as $product)
-        <x-cards.product :product="$product" :offers="$offers" />
+        <x-cards.product :product="$product" :offers="$this->offers" wire:key="product-{{ $product->id }}" />
       @empty
         <div class="col-span-full">
           <h2 class="mb-4 text-xl font-bold text-slate-700 sm:text-2xl">

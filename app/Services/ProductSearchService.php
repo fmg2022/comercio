@@ -28,9 +28,34 @@ class ProductSearchService
    */
   public function getProductsByOffer(int $offerId): Collection
   {
-    $offer = Offer::findOrFail($offerId)->active()->first();
+    $offer = Offer::query()
+      ->active()
+      ->findOrFail($offerId);
     return $offer->products()
       ->with('category')
+      ->whereColumn('stock', '>', 'min_stock')
+      ->get();
+  }
+
+  /**
+   * Obtiene productos pertenecientes a las categorías seleccionadas
+   * y a sus categorías hoja descendientes.
+   */
+  public function getProductsByCategories(array $categoryNames): Collection
+  {
+    $leafCategoryIds = Category::whereIn('name', $categoryNames)
+      ->get()
+      ->flatMap(fn(Category $category) => $category->leafDescendantIds())
+      ->unique()
+      ->values();
+
+    if ($leafCategoryIds->isEmpty()) {
+      return collect();
+    }
+
+    return Product::query()
+      ->select(['id', 'name', 'brand_id', 'category_id', 'image', 'price', 'stock', 'weight', 'container',])
+      ->whereIn('category_id', $leafCategoryIds)
       ->whereColumn('stock', '>', 'min_stock')
       ->get();
   }

@@ -8,7 +8,8 @@
     <x-icons.arrowBottom class="size-5" />
   </button>
 
-  <dialog id="categories-sidebar" x-ref="categoriesDialog" @click.self="$refs.categoriesDialog.close()"
+  <dialog id="categories-sidebar" x-ref="categoriesDialog" @categories-close.window="$refs.categoriesDialog.close()"
+    @click.self="$refs.categoriesDialog.close()"
     class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent backdrop:bg-black/30 backdrop:opacity-0 open:backdrop:opacity-100 -translate-x-full open:translate-x-0 transition-[opacity,display,overlay,translate] duration-[400ms,1s] ease-out transition-discrete">
     <aside class="absolute inset-y-0 left-0 w-full max-w-md flex flex-col bg-sky-950 text-white shadow-xl">
       <div class="shrink-0 flex items-center border-b-2 border-sky-900/40 px-3 py-4">
