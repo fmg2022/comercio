@@ -1,6 +1,6 @@
 <div x-data x-init="@if ($errors->has('email') || $errors->has('password')) $nextTick(() => $refs.loginDialog.showModal()) @endif">
   <button type="button" @click="$refs.loginDialog.showModal()"
-    class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-white/10">
+    class="w-full px-3 py-2 inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium text-white transition-colors hover:bg-white/10">
     <x-icons.user class="size-5" />
     <span>Iniciar sesión</span>
   </button>

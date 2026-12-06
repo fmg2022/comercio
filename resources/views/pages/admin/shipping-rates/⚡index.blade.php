@@ -268,7 +268,8 @@ new #[Layout('layouts::dashboard')] class extends Component {
     </p>
   </section>
   <div class="relative">
-    <x-tables.loading-overlay target="showRatesModal, editRatesModal, saveShippingRates,deleteShippingRate" />
+    <x-_partials.loading-overlay class="bg-slate-900/60 text-slate-200"
+      target="showRatesModal, editRatesModal, saveShippingRates,deleteShippingRate" />
     <x-tables.table>
       <x-slot:thead>
         <tr class="text-left">

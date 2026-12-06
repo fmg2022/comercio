@@ -63,7 +63,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
         $query = $this->getProductsQuery()->select(['products.id', 'products.name', 'products.sku', 'products.brand_id', 'products.category_id', 'products.price', 'products.stock', 'products.min_stock', 'products.weight', 'products.container', 'products.description', 'products.deleted_at']);
 
         if ($this->deleting) {
-            $query->onlyTrashed()->orderBy('deleted_at', 'desc');
+            $query->onlyTrashed();
         }
 
         match ($field) {
@@ -71,6 +71,10 @@ new #[Layout('layouts::dashboard')] class extends Component {
             'brand' => $query->leftJoin('brands', 'brands.id', '=', 'products.brand_id')->orderBy('brands.name', $dir),
             default => $query->orderBy($this->sortColumn($field), $dir),
         };
+
+        if ($this->deleting) {
+            $query->orderBy('deleted_at', 'desc');
+        }
 
         return $query->orderBy('products.id')->paginate(10);
     }
@@ -516,7 +520,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
   </x-tables.sort-bar>
 
   <div class="relative">
-    <x-tables.loading-overlay
+    <x-_partials.loading-overlay class="bg-slate-900/60 text-slate-200"
       target="applyFilters,clearFilters,categories,brands,stockStatus,priceFrom,priceTo,sort,resetSort, changeDeleting,deleteProduct,restoreProduct" />
     <table class="w-full text-sm border-separate border-spacing-y-1 [&_td]:py-4 [&_td]:px-3 [&_tr]:bg-slate-800">
       <thead class="text-slate-400">
@@ -907,7 +911,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
       </div>
     </div>
   </div>
-
 </div>
 
 @push('scripts-dashboard')

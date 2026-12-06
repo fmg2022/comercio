@@ -430,7 +430,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
   <x-tables.sort-bar sortStatus="{{ $this->sortStatus() }}" />
   <div class="relative">
-    <x-tables.loading-overlay
+    <x-_partials.loading-overlay class="bg-slate-900/60 text-slate-200"
       target="users,states,dateFrom,dateTo,dateDeliveredFrom,dateDeliveredTo,deliveredNull,sort,resetSort" />
     <table class="w-full text-sm border-separate border-spacing-y-1 [&_td]:py-4 [&_td]:px-3 [&_tr]:bg-slate-800">
       <thead class="text-slate-400">
