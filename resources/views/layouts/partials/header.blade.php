@@ -64,7 +64,7 @@
               class="w-full p-3 flex items-center justify-center gap-3 cursor-pointer sm:py-2">
               <x-icons.user class="size-6" />
               <span>{{ $initials }}</span>
-              <x-icons.arrowBottom ::class="{ 'rotate-180': expanded }" class="size-4 transition-transform duration-200" />
+              <x-icons.arrowBottom ::class="{ 'rotate-180': open }" class="size-4 transition-transform duration-200" />
             </button>
 
             <div x-cloak x-show="open" x-transition:enter="transition ease-out duration-200"
@@ -98,3 +98,17 @@
     </label>
   </div>
 </header>
+<div x-data="{ navigating: false }" x-on:livewire:navigate.window="navigating = true"
+  x-on:livewire:navigated.window="navigating = false" x-cloak x-show="navigating"
+  x-transition:enter="transition-opacity ease-out duration-200" x-transition:enter-start="opacity-0"
+  x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-in duration-150"
+  x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+  class="fixed inset-0 z-100 flex items-center justify-center bg-white/70 backdrop-blur-sm" role="status"
+  aria-live="polite" aria-label="Cargando página">
+  <div class="flex flex-col items-center gap-3">
+    <x-icons.animate.spinner class="size-12 text-sky-700" />
+    <span class="text-sm font-semibold text-slate-700">
+      Cargando...
+    </span>
+  </div>
+</div>
