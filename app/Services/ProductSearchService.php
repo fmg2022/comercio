@@ -41,9 +41,9 @@ class ProductSearchService
    * Obtiene productos pertenecientes a las categorías seleccionadas
    * y a sus categorías hoja descendientes.
    */
-  public function getProductsByCategories(array $categoryNames): Collection
+  public function getProductsByCategories(array $categoryIds): Collection
   {
-    $leafCategoryIds = Category::whereIn('name', $categoryNames)
+    $leafCategoryIds = Category::whereIn('id', $categoryIds)
       ->get()
       ->flatMap(fn(Category $category) => $category->leafDescendantIds())
       ->unique()
@@ -61,6 +61,18 @@ class ProductSearchService
   }
 
   /**
+   * Obtiene productos pertenecientes a las marcas seleccionadas.
+   */
+  public function getProductsByBrands(array $brandIds): Collection
+  {
+    return Product::query()
+      ->select(['id', 'name', 'brand_id', 'category_id', 'image', 'price', 'stock', 'weight', 'container',])
+      ->whereIn('brand_id', $brandIds)
+      ->whereColumn('stock', '>', 'min_stock')
+      ->get();
+  }
+
+  /**
    * Obtiene marcas y categorías asociadas a una colección de productos
    */
   public function getRelatedBrands(Collection $products): Collection
@@ -73,7 +85,7 @@ class ProductSearchService
   public function getRelatedCategories(Collection $products): Collection
   {
     return Category::whereIn('id', $products->pluck('category_id'))
-      ->select(['name', 'id'])
+      ->select(['name', 'id', 'nivel', 'parent_id'])
       ->get();
   }
 

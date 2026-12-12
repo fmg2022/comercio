@@ -39,14 +39,17 @@ new class extends Component {
     {
         $this->sorts = ['Más vendidos', 'Menor precio', 'Mayor precio', 'A-Z', 'Z-A'];
 
-        $this->selectedDisplay = in_array($this->selectedDisplay, ['grilla', 'list'], true) ? $this->selectedDisplay : 'grilla';
+        $this->validateDisplay();
 
+        // Es obtenido desde la URL
         if ($this->query !== '') {
-            $this->search($service);
+            $this->resolveQuery($service);
         } elseif ($this->offerId !== null) {
             $this->getByOffer($service);
         } elseif (!empty($this->selectedCategories)) {
             $this->getByCategories($service);
+        } elseif (!empty($this->selectedBrands)) {
+            $this->getByBrands($service);
         } else {
             $this->redirectRoute('home');
             return;
@@ -94,9 +97,27 @@ new class extends Component {
     //  --- Métodos privados auxiliares ---
     protected function applyFilters(): void
     {
-        $categoryIds = !empty($this->selectedCategories) ? Category::whereIn('name', $this->selectedCategories)->whereDoesntHave('children')->pluck('id')->all() : [];
+        $selectedIds = collect($this->selectedCategories)->unique()->values();
+        $categories = Category::query()
+            ->get(['id', 'parent_id', 'nivel'])
+            ->keyBy('id');
+        $selected = $selectedIds->map(fn($id) => $categories->get($id))->filter();
+        $parentIdsToExclude = collect();
 
-        $this->filteredProducts = $this->originalProducts->filter(fn($product) => (empty($categoryIds) || in_array($product->category_id, $categoryIds)) && (empty($this->selectedBrands) || in_array($product->brand_id, $this->selectedBrands)) && (empty($this->selectedContainer) || in_array($product->container, $this->selectedContainer)))->values();
+        foreach ($selected as $category) {
+            $parentId = $category->parent_id;
+            while ($parentId !== null) {
+                if ($selectedIds->contains((int) $parentId)) {
+                    $parentIdsToExclude->push((int) $parentId);
+                }
+                $parentId = $categories->get($parentId)?->parent_id;
+            }
+        }
+
+        $mostSpecificCategories = $selected->reject(fn(Category $category) => $parentIdsToExclude->contains((int) $category->id));
+        $categoryIds = $mostSpecificCategories->flatMap(fn(Category $category) => $category->children()->exists() ? $category->leafDescendantIds() : [$category->id])->map(fn($id) => (int) $id)->unique()->values()->all();
+
+        $this->filteredProducts = $this->originalProducts->filter(fn($product) => (empty($this->selectedCategories) || in_array((int) $product->category_id, $categoryIds, true)) && (empty($this->selectedBrands) || in_array($product->brand_id, $this->selectedBrands)) && (empty($this->selectedContainer) || in_array($product->container, $this->selectedContainer)))->values();
 
         $this->updateNavigation();
         $this->applySorting();
@@ -108,7 +129,7 @@ new class extends Component {
 
         if (!empty($this->selectedCategories)) {
             $nav = [];
-            $categories = Category::whereIn('name', $this->selectedCategories)->get();
+            $categories = Category::whereIn('id', $this->selectedCategories)->get();
             foreach ($categories as $category) {
                 $nav = array_merge($nav, array_values($category->breadcrumbs()));
             }
@@ -124,10 +145,11 @@ new class extends Component {
 
     protected function applySorting(): void
     {
-        $sort = in_array($this->selectedSort, $this->sorts, true) ? $this->selectedSort : 'Más vendidos';
-        $this->selectedSort = $sort;
+        if (!in_array($this->selectedSort, $this->sorts, true)) {
+            $this->selectedSort = 'Más vendidos';
+        }
 
-        $this->products = match ($sort) {
+        $this->products = match ($this->selectedSort) {
             'Más vendidos' => $this->filteredProducts->sortBy([['orders_count', 'desc'], ['name', 'asc']]),
             'Menor precio' => $this->filteredProducts->sortBy([['price', 'asc'], ['name', 'asc']]),
             'Mayor precio' => $this->filteredProducts->sortBy([['price', 'desc'], ['name', 'asc']]),
@@ -159,11 +181,51 @@ new class extends Component {
 
     protected function getByCategories(ProductSearchService $service): void
     {
-        $this->categoriesNav = [$this->selectedCategories[0]];
         $this->products = $service->getProductsByCategories($this->selectedCategories);
+
+        $relatedCategories = $service->getRelatedCategories($this->products);
+        $categoryIds = $relatedCategories->flatMap(fn(Category $category) => array_keys($category->breadcrumbs()))->unique()->values();
+        $categories = Category::query()->whereIn('id', $categoryIds)->get()->keyBy('id');
+
+        $this->categoriesProduct = $categoryIds->map(fn($id) => $categories->get($id))->filter()->values();
+        $this->brandsProducts = $service->getRelatedBrands($this->products);
+        $this->containersProduct = $this->products->pluck('container')->unique()->toArray();
+    }
+
+    protected function getByBrands(ProductSearchService $service): void
+    {
+        $this->products = $service->getProductsByBrands($this->selectedBrands);
         $this->brandsProducts = $service->getRelatedBrands($this->products);
         $this->categoriesProduct = $service->getRelatedCategories($this->products);
-        $this->containersProduct = $this->products->pluck('container')->unique()->toArray();
+        $this->containersProduct = $this->products->pluck('container')->unique()->values()->all();
+    }
+
+    protected function resolveQuery(ProductSearchService $service): void
+    {
+        $term = trim($this->query);
+        $category = Category::query()
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($term)])
+            ->first(['id', 'name']);
+
+        if ($category) {
+            $this->selectedCategories = [$category->id];
+            $this->categoriesNav = [$category->name];
+            $this->getByCategories($service);
+            return;
+        }
+
+        $brand = Brand::query()
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($term)])
+            ->first(['id', 'name']);
+
+        if ($brand) {
+            $this->selectedBrands = [$brand->id];
+            $this->categoriesNav = [$brand->name];
+            $this->getByBrands($service);
+            return;
+        }
+
+        $this->search($service);
     }
 
     protected function validateDisplay(): void
@@ -178,7 +240,7 @@ new class extends Component {
 <div x-data="{ filtersOpen: false }">
   <x-breadcrumbs.categories :categoriesNav="$categoriesNav" />
   @if ($originalProducts->isNotEmpty())
-    <div x-data="{ sortOpen: false }"
+    <div
       class="relative w-full px-3 py-2 mb-10 grid grid-cols-3 gap-3 items-center divide-x-2 divide-slate-300 border-b border-slate-300 bg-slate-200/65 rounded-xl">
       <div class="pe-3">
         <div class="hidden py-2 ms-5 text-base lg:flex lg:justify-start lg:items-baseline lg:gap-4">
@@ -195,14 +257,7 @@ new class extends Component {
         </button>
       </div>
       <div class="pe-3">
-        <button type="button" @click="sortOpen = !sortOpen" :aria-expanded="sortOpen" aria-controls="sort-options"
-          class="w-full py-3 flex items-center justify-center gap-3 cursor-pointer rounded-lg hover:bg-slate-800/10">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-            <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M7 3v18m3-15L7 3L4 6m16 12l-3 3l-3-3m3 3V3" />
-          </svg>
-          <span class="hidden sm:inline">Ordenar por</span>
-        </button>
+        <x-_partials.product.sort :sorts="$sorts" />
       </div>
       <div class="pe-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <span class="hidden sm:grid sm:place-content-center md:px-2">Ver en</span>
@@ -224,33 +279,6 @@ new class extends Component {
           </svg>
         </label>
       </div>
-      <section x-cloak x-show="sortOpen" x-transition:enter="transition ease-out duration-200"
-        x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
-        x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0"
-        x-transition:leave-end="opacity-0 translate-y-2" @click.outside="sortOpen = false"
-        @keydown.escape.window="sortOpen = false"
-        class="absolute top-18 left-1/2 -translate-x-1/2 z-10 w-fit min-w-xs px-4 pt-4 pb-8 bg-sky-800 text-white rounded-xl shadow-xl/20">
-        <div class="relative">
-          <button type="button" @click="sortOpen = false"
-            class="absolute top-0 right-0 hover:text-blue-200 hover:bg-white/10 rounded-lg cursor-pointer"
-            aria-label="Cerrar ordenamiento">
-            <x-icons.x />
-          </button>
-        </div>
-        <div class="mt-8">
-          <div class="px-4 flex flex-col gap-1 max-h-52 overflow-y-auto scroll-smooth scrollbar-thin space-y-1"
-            style="scrollbar-color: white transparent">
-            @foreach ($sorts as $sort)
-              <label
-                class="w-full p-3 rounded-xl hover:bg-white/10 has-checked:bg-white/10 has-checked:text-sky-300 cursor-pointer">
-                <input type="radio" name="sort" value="{{ $sort }}" class="hidden"
-                  wire:model.live="selectedSort" wire:key="sort-{{ $sort }}" @change="sortOpen = false">
-                {{ $sort }}
-              </label>
-            @endforeach
-          </div>
-        </div>
-      </section>
     </div>
   @endif
   <section class="relative px-3 pb-6 mb-8 lg:flex lg:gap-10">
@@ -286,13 +314,29 @@ new class extends Component {
                   {{ count($selectedCategories) ?: '' }}
                 </span>
               </h4>
-              <div class="flex max-h-56 flex-col gap-1 overflow-y-auto pe-2 scrollbar-thin">
+              @php
+                $baseLevel = $categoriesProduct->min('nivel') ?? 0;
+              @endphp
+              <div class="max-h-56 pe-2 flex flex-col gap-1 overflow-y-auto scrollbar-thin">
                 @forelse ($categoriesProduct as $category)
-                  <x-inputs.checkbox wire:model.live.debounce.250ms="selectedCategories" wire:loading.attr="disabled"
-                    wire:key="category-{{ $category->id }}" value="{{ $category->name }}" :labelClass="'font-medium text-sm'"
-                    :labelFor="'checkbox_c' . $category->id">
-                    {{ $category->name }}
-                  </x-inputs.checkbox>
+                  @php
+                    $depth = max(0, $category->nivel - $baseLevel);
+                  @endphp
+                  <div wire:key="category-{{ $category->id }}" style="padding-left: {{ $depth * 1.25 }}rem"
+                    @class([
+                        'rounded-lg transition-colors duration-150',
+                        'bg-white/10' => $depth === 0,
+                        'hover:bg-white/10' => $depth > 0,
+                    ])>
+                    <x-inputs.checkbox wire:model.live.debounce.250ms="selectedCategories" wire:loading.attr="disabled"
+                      value="{{ $category->id }}" :labelClass="match ($depth) {
+                          0 => 'font-bold text-sm text-white',
+                          1 => 'font-semibold text-sm text-sky-100',
+                          default => 'font-normal text-sm text-slate-200',
+                      }" :labelFor="'checkbox_c' . $category->id">
+                      {{ $category->name }}
+                    </x-inputs.checkbox>
+                  </div>
                 @empty
                   <p class="py-3 text-center text-sm text-sky-200">
                     No hay categorías disponibles
@@ -369,7 +413,6 @@ new class extends Component {
         </div>
       </aside>
     @endif
-
     <section
       class="relative group h-fit grid [.grilla]:grid-cols-[repeat(auto-fill,minmax(264px,1fr))] [.list]:grid-cols-1 justify-items-center gap-5 lg:grow {{ $selectedDisplay }}">
       <x-_partials.loading-overlay class="bg-white/75 text-slate-700 rounded-xl"
