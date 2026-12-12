@@ -49,24 +49,25 @@
       </div>
     </aside>
   </dialog>
+</div>
 
-  @push('styles-app')
-    <style>
-      #categories-sidebar {
-        transition:
-          opacity 300ms ease-out,
-          display 300ms allow-discrete,
-          overlay 300ms allow-discrete;
+@push('styles-app')
+  <style>
+    #categories-sidebar {
+      transition:
+        opacity 300ms ease-out,
+        display 300ms allow-discrete,
+        overlay 300ms allow-discrete;
+    }
+
+    @starting-style {
+      #categories-sidebar[open] {
+        opacity: 0;
       }
 
-      @starting-style {
-        #categories-sidebar[open] {
-          opacity: 0;
-        }
-
-        #categories-sidebar[open] aside {
-          transform: translateX(-100%);
-        }
+      #categories-sidebar[open] aside {
+        transform: translateX(-100%);
       }
-    </style>
-  @endpush
+    }
+  </style>
+@endpush

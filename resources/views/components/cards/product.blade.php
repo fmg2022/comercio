@@ -1,13 +1,13 @@
 @props(['product', 'offers'])
 @php $offerID = $product->activeOffer(); @endphp
 <article
-  {{ $attributes->merge(['class' => 'h-full flex rounded-xl bg-slate-300 shadow-lg overflow-hidden group-[.list]:max-w-full group-[.list]:w-full group-[.list]:p-0 group-[.list]:flex-row group-[.grilla]:max-w-fit group-[.grilla]:pb-3 group-[.grilla]:flex-col']) }}>
+  {{ $attributes->merge(['class' => 'h-full flex rounded-xl bg-slate-200 shadow-lg overflow-hidden group-[.list]:max-w-full group-[.list]:w-full group-[.list]:p-0 group-[.list]:flex-row group-[.grilla]:max-w-fit group-[.grilla]:pb-3 group-[.grilla]:flex-col']) }}>
   <a href="{{ route('product.show', $product->id) }}"
     class="relative hover:[&>span]:bg-slate-500 hover:[&>span]:sm:opacity-100 group-[.list]:flex group-[.list]:max-w-56">
     <img class="aspect-square" src="{{ asset('images/products/' . $product->image) }}" alt="{{ $product->name }}"
       draggable="false" width="280">
     <span
-      class="absolute bottom-0 left-1/2 -translate-x-1/2 px-3 py-2 text-nowrap text-white bg-slate-600 rounded-lg sm:bottom-1/2 sm:translate-y-1/2 sm:opacity-0 transition-opacity duration-300">
+      class="absolute bottom-0 left-1/2 -translate-x-1/2 px-3 py-2 text-nowrap text-white bg-slate-500 rounded-lg sm:bottom-1/2 sm:translate-y-1/2 sm:opacity-0 transition-opacity duration-300">
       Ver Producto
     </span>
   </a>
