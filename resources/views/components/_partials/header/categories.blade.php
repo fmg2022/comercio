@@ -14,7 +14,7 @@
     <aside class="absolute inset-y-0 left-0 w-full max-w-md flex flex-col bg-sky-950 text-white shadow-xl">
       <div class="shrink-0 flex items-center border-b-2 border-sky-900/40 px-3 py-4">
         <h2 class="grow text-center text-xl font-semibold">Categorías</h2>
-        <button type="button" @click="open = false" aria-label="Cerrar categorías"
+        <button type="button" @click="$dispatch('categories-close')" aria-label="Cerrar categorías"
           class="p-2 rounded-lg hover:text-blue-200 hover:bg-white/10">
           <x-icons.x />
         </button>
