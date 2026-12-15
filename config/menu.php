@@ -75,7 +75,7 @@ return [
     [
       'name' => 'Tarifas de Envío',
       'icon' => 'shippingRate',
-      'route' => 'shippingsRates',
+      'route' => 'shippingsRates.index',
       'permission' => 'view_shipping_rates',
     ],
     [

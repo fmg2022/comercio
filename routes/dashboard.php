@@ -105,7 +105,7 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
       Route::livewire('/', 'pages::dashboard.shipping.index')->name('index')->middleware('permission:view_any_shippings');
       Route::get('/export', [ShippingController::class, 'export'])->name('export');
     });
-    Route::livewire('shippings/rates', 'pages::admin.shipping-rates.index')->name('shippingsRates')->middleware('permission:view_shipping_rates');
+    Route::livewire('shippings/rates', 'pages::admin.shipping-rates.index')->name('shippingsRates.index')->middleware('permission:view_shipping_rates');
 
     // Model states & types routes
     Route::prefix('states-types')->group(function () {

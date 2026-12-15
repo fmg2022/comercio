@@ -37,7 +37,9 @@ class AsideMenu extends Component
         if ($route === '#' or $route === '') return false;
 
         $i = 0;
-        if (str_starts_with($this->currentRoute, 'my.')) $i = 1;
+        if (str_starts_with($this->currentRoute, 'my.')) {
+            $i = 1;
+        }
         return explode('.', $this->currentRoute)[$i] === explode('.', $route)[$i];
     }
 

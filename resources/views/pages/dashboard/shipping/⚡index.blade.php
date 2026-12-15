@@ -412,7 +412,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     <x-slot:textTitle>Envíos</x-slot:textTitle>
     <div class="flex flex-wrap items-center gap-4">
       @can('view_shipping_rates')
-        <a href="{{ route('settings.rates') }}"
+        <a href="{{ route('shippingsRates.index') }}"
           class="px-3 py-2.5 font-semibold text-white bg-gray-600 rounded-lg hover:bg-gray-500">
           Ver Tarifas de Envio
         </a>
