@@ -17,7 +17,7 @@ class BrandSeeder extends Seeder
         $data = json_decode($json, true);
 
         foreach ($data as $brand) {
-            DB::table('brands')->insert([
+            DB::table('brands')->updateOrInsert([
                 'name' => $brand['name'],
             ]);
         }

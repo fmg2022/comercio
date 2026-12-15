@@ -17,21 +17,26 @@ class ProductSeeder extends Seeder
         $data = json_decode($json, true);
 
         foreach ($data as $product) {
-            $category_id = DB::table('categories')->where('name', $product['category'])->value('id');
-            $brand_id = DB::table('brands')->where('name', $product['brand'])->value('id');
-            DB::table('products')->insert([
-                'name' => $product['name'],
-                'price' => $product['price'],
-                'sku' => $product['SKU'],
-                'stock' => $product['stock'],
-                'min_stock' => rand(10, 20),
-                'weight' => $product['weight'],
-                'container' => $product['container'],
-                'description' => $product['description'],
-                'image' => $product['image'],
-                'category_id' => $category_id,
-                'brand_id' => $brand_id
-            ]);
+            $category_id = DB::table('categories')
+                ->where('name', $product['category'])->value('id');
+            $brand_id = DB::table('brands')
+                ->where('name', $product['brand'])->value('id');
+
+            DB::table('products')->updateOrInsert(
+                ['sku' => $product['SKU']],
+                [
+                    'name' => $product['name'],
+                    'price' => $product['price'],
+                    'stock' => $product['stock'],
+                    'min_stock' => rand(10, 20),
+                    'weight' => $product['weight'],
+                    'container' => $product['container'],
+                    'description' => $product['description'],
+                    'image' => $product['image'],
+                    'category_id' => $category_id,
+                    'brand_id' => $brand_id
+                ]
+            );
         }
     }
 }

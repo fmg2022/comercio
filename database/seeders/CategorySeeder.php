@@ -13,11 +13,13 @@ class CategorySeeder extends Seeder
         $data = json_decode($json, true);
 
         foreach ($data as $category) {
-            DB::table('categories')->insert([
-                'name' => $category['name'],
-                'parent_id' => $category['parent_id'],
-                'nivel' => $category['nivel'],
-            ]);
+            DB::table('categories')->updateOrInsert(
+                ['name' => $category['name']],
+                [
+                    'parent_id' => $category['parent_id'],
+                    'nivel' => $category['nivel'],
+                ]
+            );
         }
     }
 }
