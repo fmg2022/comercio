@@ -143,9 +143,6 @@
               </a>
             </div>
             <div class="px-7 py-2 flex flex-col">
-              <a href="{{ route('logout') }}">
-
-              </a>
               <form action="{{ route('logout') }}" method="post">
                 @csrf
                 <button type="submit" class="py-2 flex items-center gap-3 hover:text-violet-400 cursor-pointer">

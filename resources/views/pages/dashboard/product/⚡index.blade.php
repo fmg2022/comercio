@@ -225,6 +225,12 @@ new #[Layout('layouts::dashboard')] class extends Component {
         abort_unless(auth()->user()?->can('delete_products'), 403);
 
         $product = Product::findOrFail($id);
+
+        if ($product->offers()->whereHas('offerState', fn($query) => $query->where('slug', 'active'))->exists()) {
+            $this->dispatch('notification', message: "No se puede eliminar el producto #{$id} porque tiene ofertas activas.", type: 'error');
+            return;
+        }
+
         $product->delete();
 
         $this->dispatch('notification', message: "Producto #{$id} eliminado correctamente.", type: 'success');

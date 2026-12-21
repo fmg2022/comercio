@@ -147,8 +147,8 @@ new #[Layout('layouts::dashboard')] class extends Component {
             ->when(!$this->isMyPayments && filled($this->users), fn(Builder $q) => $q->whereHas('order', fn($q2) => $q2->whereIn('user_id', $this->users)))
             ->when(filled($this->states), fn(Builder $q) => $q->whereIn('payment_state_id', $this->states))
             ->when(filled($this->paymentMethods), fn(Builder $q) => $q->whereIn('payment_provider_id', $this->paymentMethods))
-            ->when(filled($this->dateFrom), fn(Builder $q) => $q->where('paid_at', '>=', $this->dateFrom))
-            ->when(filled($this->dateTo), fn(Builder $q) => $q->where('paid_at', '<=', $this->dateTo))
+            ->when(filled($this->dateFrom), fn(Builder $q) => $q->whereDate('paid_at', '>=', $this->dateFrom))
+            ->when(filled($this->dateTo), fn(Builder $q) => $q->whereDate('paid_at', '<=', $this->dateTo))
             ->when($this->totalFrom !== null, fn(Builder $q) => $q->where('amount', '>=', $this->totalFrom))
             ->when($this->totalTo !== null, fn(Builder $q) => $q->where('amount', '<=', $this->totalTo));
     }

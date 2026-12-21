@@ -229,7 +229,6 @@ new class extends Component {
     ]) @disabled($cart->products->count() === 0)>
       Limpiar Carrito
     </button>
-
   </div>
 
   <section class="mt-12 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-12 xl:gap-x-16">
