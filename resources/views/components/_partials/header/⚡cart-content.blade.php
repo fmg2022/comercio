@@ -154,7 +154,8 @@ new class extends Component {
       <livewire:_partials.subtotal />
       <div class="mt-6">
         <a href="{{ route('cart.index') }}"
-          class="flex items-center justify-center rounded-md bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-xs hover:bg-indigo-700 transition-colors">
+          class="flex items-center justify-center rounded-md bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-xs hover:bg-indigo-700 transition-colors"
+          wire:navigate>
           Ver carrito
         </a>
       </div>

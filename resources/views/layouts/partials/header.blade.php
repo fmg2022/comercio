@@ -6,7 +6,7 @@
 <header class="sticky top-0 left-0 z-30 text-slate-200 bg-[oklch(0.33_0.09_253.09)] border-b-4 border-cyan-700/30">
   <div class="w-full max-w-7xl px-3 py-2 mx-auto flex items-center justify-between md:px-6 xl:gap-5">
     <div class="flex items-center flex-wrap gap-3 py-3 px-2">
-      <a href="{{ route('home') }}" class="flex flex-wrap gap-2 items-center" wire:navigate>
+      <a href="{{ route('home') }}/" class="flex flex-wrap gap-2 items-center" wire:navigate>
         <img src="{{ asset('images/logo/logo.jpg') }}" alt="{{ config('app.name', 'Comercio') }}" width="40"
           height="40" class="rounded-md">
         <span class="font-semibold text-lg">{{ config('app.name', 'Comercio') }}</span>

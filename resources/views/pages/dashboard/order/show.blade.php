@@ -11,6 +11,9 @@
       <x-buttons.linkFill href="{{ url()->previous() }}" class="font-semibold bg-slate-700 hover:bg-slate-600">
         Volver atras
       </x-buttons.linkFill>
+      <x-buttons.linkFill href="{{ route('orders.index') }}" class="font-semibold bg-slate-700 hover:bg-slate-600">
+        Volver al listado
+      </x-buttons.linkFill>
       @if (request()->routeIs('my.orders.show'))
         <form action="{{ route('carts.addFromOrder') }}" method="POST">
           @csrf

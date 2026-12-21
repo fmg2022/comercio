@@ -4,7 +4,7 @@
   <ol
     class="inline-flex items-center flex-wrap space-x-1 md:space-x-2 rtl:space-x-reverse text-sm font-medium text-gray-500  [&_a]:hover:text-purple-500">
     <li class="inline-flex items-center">
-      <a href="{{ route('home') }}" class="inline-flex items-center gap-2">
+      <a href="{{ route('home') }}" class="inline-flex items-center gap-2" wire:navigate>
         <svg width=" 12" height="12" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
           viewBox="0 0 20 20">
           <path
@@ -22,7 +22,7 @@
               d="m1 9 4-4-4-4" />
           </svg>
           @if (!$loop->last)
-            <a href="{{ route('product.index', ['query' => $name]) }}" class="ms-1 md:ms-2">
+            <a href="{{ route('product.index', ['query' => $name]) }}" class="ms-1 md:ms-2" wire:navigate>
               {{ $name }}</a>
           @else
             <span class="ms-1 md:ms-2">
