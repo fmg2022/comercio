@@ -15,7 +15,7 @@ return [
       'permission' => 'view_any_roles',
     ],
     [
-      'name' => 'Dashboard Logística',
+      'name' => 'Dashboard Repartidor',
       'icon' => 'dashboard3',
       'route' => 'logistic.dashboard',
       'permission' => 'view_dashboard_shipping',

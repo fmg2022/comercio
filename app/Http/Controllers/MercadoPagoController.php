@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\InvoiceMail;
+use App\Mail\{InvoiceMail, OrderPaidAdminMail};
 use App\Models\{Cart, Order, OrderState, Payment, PaymentState, Shipping};
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Http\{RedirectResponse, Request};
 use Illuminate\Support\Facades\{DB, Log, Mail};
 use MercadoPago\Client\Payment\PaymentClient;
 use MercadoPago\Client\Preference\PreferenceClient;
@@ -57,11 +56,11 @@ class MercadoPagoController extends Controller
 
         if ($shipping !== null) {
             $shipping->load('address');
-            $shipments[] = [
-                'mode' => 'custom',
+
+            $preferenceData['shipments'] = [
                 'cost' => (float) $shipping->cost,
-                'free_shipping' => (float) $shipping->cost === 0,
-                'receiver_address' => (object) [
+                'free_shipping' => (float) $shipping->cost === 0.0,
+                'receiver_address' => [
                     'zip_code' => $shipping->address->postal_code,
                     'street_name' => $shipping->address->street,
                     'city_name' => $shipping->address->city,
@@ -69,8 +68,6 @@ class MercadoPagoController extends Controller
                     'country_name' => 'Argentina',
                 ],
             ];
-
-            $preferenceData['shipments'] = $shipments;
         }
 
         try {
@@ -96,7 +93,10 @@ class MercadoPagoController extends Controller
                 'payment_state_id' => DB::table('payment_states')->where('slug', 'cancelled')->value('id'),
             ]);
 
-            return back()->with('error', 'No se pudo iniciar el pago');
+            return back()->with('notification', [
+                'message' => 'No se pudo iniciar el pago.',
+                'type' => 'error',
+            ]);
         }
     }
 
@@ -127,14 +127,20 @@ class MercadoPagoController extends Controller
                 return response()->json(['error' => 'Payment not found'], 404);
             }
 
-            Log::info("Datos del pago:}", $mpPayment);
+            Log::info('Datos del pago:', [
+                'payment' => json_decode(json_encode($mpPayment), true),
+            ]);
             $payment = Payment::where('id', $mpPayment->external_reference)->first();
 
             if (!$payment) {
                 Log::warning("No se encontró orden local para external_reference: {$mpPayment->external_reference}");
                 return response()->json(['error' => 'Order not found'], 404);
             }
-            $stateName = $mpPayment->status === 'approved' ?? ($mpPayment->status === 'rejected' ?? 'pending');
+            $stateName = match ($mpPayment->status) {
+                'approved' => 'approved',
+                'rejected' => 'rejected',
+                default => 'pending',
+            };
 
             $payment->update([
                 'paymentId'               => $mpPayment->collector_id,
@@ -187,16 +193,26 @@ class MercadoPagoController extends Controller
             }
 
             // Mail::to(auth()->user()->email)->send(new InvoiceMail($payment->order));
-            Mail::to('sin.utilidad.comercio@gmail.com')->send(new InvoiceMail($payment->order));
+            $toAdminOrder = $payment->order;
+            $toAdminOrder->loadMissing(['user', 'shipping.address', 'products',]);
+
+            Mail::to('sin.utilidad.comercio@gmail.com')->send(new InvoiceMail($toAdminOrder));
+            Mail::to('sin.utilidad.comercio@gmail.com')->send(new OrderPaidAdminMail($toAdminOrder));
 
             // Limpiar el carrito
             $cart = Cart::where('user_id', $payment->order->user->id)
                 ->firstOrFail();
             $cart->products()->detach();
 
-            return redirect('/')->with('success', 'La compra se realizó con éxito.');
+            return redirect()->route('home')->with('notification', [
+                'message' => 'La compra se realizó con éxito.',
+                'type' => 'success',
+            ]);
         }
-        return redirect('/')->with('error', 'No se encontró el pago.');
+        return redirect()->route('home')->with('notification', [
+            'message' => 'No se encontró el pago.',
+            'type' => 'error',
+        ]);
     }
 
     public function failure(Request $request): RedirectResponse
@@ -221,7 +237,10 @@ class MercadoPagoController extends Controller
             }
         }
 
-        return redirect('/')->with('error', 'El pago fue rechazado.');
+        return redirect()->route('home')->with('notification', [
+            'message' => 'El pago fue rechazado.',
+            'type' => 'error',
+        ]);
     }
 
     public function pending(Request $request): RedirectResponse
@@ -242,6 +261,9 @@ class MercadoPagoController extends Controller
             }
         }
 
-        return redirect('/')->with('warning', 'El pago está pendiente de acreditación.');
+        return redirect()->route('home')->with('notification', [
+            'message' => 'El pago está pendiente de acreditación.',
+            'type' => 'warning',
+        ]);
     }
 }

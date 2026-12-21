@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\InvoiceMail;
+use App\Mail\OrderPaidAdminMail;
 use App\Models\{Cart, Order, OrderState, Payment, PaymentState};
 use App\Services\PayPalService;
 use Illuminate\Http\Request;
@@ -71,7 +72,11 @@ class PayPalController extends Controller
 
 
                 // Mail::to(auth()->user()->email)->send(new InvoiceMail($payment->order));
-                Mail::to('sin.utilidad.comercio@gmail.com')->send(new InvoiceMail($payment->order));
+                $toAdminOrder = $payment->order;
+                $toAdminOrder->loadMissing(['user', 'shipping.address', 'products',]);
+
+                Mail::to('sin.utilidad.comercio@gmail.com')->send(new InvoiceMail($toAdminOrder));
+                Mail::to('sin.utilidad.comercio@gmail.com')->send(new OrderPaidAdminMail($toAdminOrder));
             } else {
                 Log::warning("No se encontró el pago para el ID: {$paypalOrderId}");
             }
@@ -81,7 +86,10 @@ class PayPalController extends Controller
                 ->firstOrFail();
             $cart->products()->detach();
 
-            return redirect()->route('home')->with('success', 'Pago completado con éxito');
+            return redirect()->route('home')->with('notification', [
+                'message' => 'La compra se realizó con éxito.',
+                'type' => 'success',
+            ]);
         }
 
         return redirect()->route('paypal.cancel');
@@ -100,6 +108,9 @@ class PayPalController extends Controller
             $payment->order->update(['order_state_id' => OrderState::where('slug', 'cancelled')->value('id')]);
         }
 
-        return redirect()->route('home')->with('error', 'Pago cancelado');
+        return redirect()->route('home')->with('notification', [
+            'message' => 'El pago fue rechazado.',
+            'type' => 'error',
+        ]);
     }
 }

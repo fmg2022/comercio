@@ -66,6 +66,7 @@ class CheckoutService
         'shipping_cost' => $shippingResult['shipping_cost'],
         'total' => 0,
         'notes' => $data->notes,
+        'delivery_method' => $data->deliveryMethod,
         'order_state_id' => OrderState::where('slug', 'pending')->value('id'),
         'user_id' => $user->id,
       ]);
