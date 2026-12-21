@@ -20,6 +20,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     public string $sortBy = 'date';
     protected array $sorts = [
         'date' => ['column' => 'orders.date', 'label' => 'Fecha', 'default' => 'desc'],
+        'id' => ['column' => 'orders.id', 'label' => 'Id', 'default' => 'desc'],
         'total' => ['column' => 'orders.total', 'label' => 'Total', 'default' => 'desc'],
         'user' => ['label' => 'Usuario', 'default' => 'asc'],
         'order_state' => ['column' => 'order_states.name', 'label' => 'Estado', 'default' => 'asc'],
@@ -72,6 +73,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     {
         return OrderState::query()
             ->select(['id', 'slug', 'name'])
+            ->orWhereNotIn('slug', ['ready_for_delivery', 'ready_for_pickup'])
             ->orderBy('name')
             ->get();
     }
@@ -131,6 +133,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     public ?int $changingOrderStateId = null;
     public ?string $changingOrderUser = null;
     public ?string $changingOrderAmount = null;
+    public bool $isShipping = false;
 
     public function openChangeStatusModal(int $id): void
     {
@@ -142,12 +145,14 @@ new #[Layout('layouts::dashboard')] class extends Component {
         $this->changingOrderStateId = $order->order_state_id;
         $this->changingOrderUser = $order->user?->fullName() ?? '—';
         $this->changingOrderAmount = number_format($order->total, 2, ',', '.');
+        $this->isShipping = $order->shipping()->exists();
 
         $this->changeStatusModalOpen = true;
     }
     public function closeChangeStatusModal(): void
     {
         $this->changeStatusModalOpen = false;
+        $this->isShipping = false;
         $this->changingOrderId = null;
         $this->changingOrderStateId = null;
         $this->changingOrderUser = null;
@@ -179,8 +184,8 @@ new #[Layout('layouts::dashboard')] class extends Component {
             ->when(!$this->isMyOrders && filled($this->users), fn($query) => $query->whereIn('user_id', $this->users))
             ->when(filled($this->states), fn($query) => $query->whereIn('order_state_id', $this->states))
             ->when(filled($this->paymentMethods), fn($query) => $query->whereHas('payment', fn($q) => $q->whereIn('payment_provider_id', $this->paymentMethods)))
-            ->when(filled($this->dateFrom), fn($query) => $query->where('date', '>=', $this->dateFrom))
-            ->when(filled($this->dateTo), fn($query) => $query->where('date', '<=', $this->dateTo))
+            ->when(filled($this->dateFrom), fn($query) => $query->whereDate('date', '>=', $this->dateFrom))
+            ->when(filled($this->dateTo), fn($query) => $query->whereDate('date', '<=', $this->dateTo))
             ->when($this->totalFrom !== null, fn($query) => $query->where('total', '>=', $this->totalFrom))
             ->when($this->totalTo !== null, fn($query) => $query->where('total', '<=', $this->totalTo));
     }
@@ -393,6 +398,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
       <thead class="text-slate-400">
         <tr class="text-left" wire:key="orders-sort-{{ $sortBy }}-{{ $sortDir }}">
           <th class="px-3 py-4">#</th>
+          <x-tables.sort-th field="id" :sortBy="$sortBy" :sortDir="$sortDir">Nro°</x-tables.sort-th>
           @if (!$isMyOrders)
             <x-tables.sort-th field="user" :sortBy="$sortBy" :sortDir="$sortDir">Usuario</x-tables.sort-th>
           @endif
@@ -409,6 +415,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
         @forelse ($this->orders as $index => $order)
           <tr wire:key="order-{{ $order->id }}">
             <td>{{ ($this->orders->currentPage() - 1) * $this->orders->perPage() + $index + 1 }}</td>
+            <td class="text-slate-300">{{ $order->id }}</td>
             @if (!$isMyOrders)
               <td class="font-bold">{{ $order->user?->fullName() }}</td>
             @endif
@@ -426,6 +433,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
                   'text-blue-400' => $order->orderState?->slug === 'pending',
                   'text-cyan-400' => $order->orderState?->slug === 'paid',
                   'text-taupe-400' => $order->orderState?->slug === 'ready_for_pickup',
+                  'text-emerald-400' => $order->orderState?->slug === 'ready_for_delivery',
                   'text-green-400' => $order->orderState?->slug === 'completed',
                   'text-purple-400' => $order->orderState?->slug === 'refunded',
                   'text-red-400' => $order->orderState?->slug === 'cancelled',
@@ -605,6 +613,11 @@ new #[Layout('layouts::dashboard')] class extends Component {
             <label for="select_states">Nuevo estado:</label>
             <select id="select_states" wire:model="changingOrderStateId"
               class="px-3 py-2 rounded-md border border-slate-300">
+              @if ($isShipping)
+                <option value="7">Listo para entregar</option>
+              @else
+                <option value="3">Listo para retirar</option>
+              @endif
               @foreach ($this->orderStates() as $state)
                 <option value="{{ $state->id }}">{{ $state->name }}</option>
               @endforeach
@@ -619,7 +632,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
               wire:target="changeOrderState"
               class="px-3 py-2 bg-green-700 text-white font-semibold rounded-md hover:bg-green-600 cursor-pointer disabled:opacity-50">
               <span wire:loading.remove wire:target="changeOrderState">Actualizar</span>
-              <span wire:loading wire:target="changeOrderState" class="inline-flex items-center gap-2">
+              <span wire:loading wire:target="changeOrderState" wire:loading.inline-flex class="items-center gap-2">
                 <x-icons.animate.spinner class="size-4" /> Actualizando...
               </span>
             </button>

@@ -346,7 +346,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     modalMode: $wire.entangle('modalMode'),
 }">
   <x-sections.headerTitle>
-    <x-slot:textTitle>📊 Panel de Logística - {{ config('app.name') }}</x-slot:textTitle>
+    <x-slot:textTitle>📊 Panel de Repartidor - {{ config('app.name') }}</x-slot:textTitle>
   </x-sections.headerTitle>
   {{-- Filtros --}}
   <div
