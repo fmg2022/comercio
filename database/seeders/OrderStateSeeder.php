@@ -19,6 +19,7 @@ class OrderStateSeeder extends Seeder
             ['slug' => 'completed', 'name' => 'Completado'],
             ['slug' => 'refunded', 'name' => 'Reembolsado'],
             ['slug' => 'cancelled', 'name' => 'Cancelado'],
+            ['slug' => 'ready_for_delivery', 'name' => 'Listo para entregar'],
         ]);
     }
 }

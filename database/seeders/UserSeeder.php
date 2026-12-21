@@ -60,7 +60,7 @@ class UserSeeder extends Seeder
         User::create($users[2])->assignRole('support');
         User::create($users[3])->assignRole('client');
 
-        User::factory(8)->create()->each(function (User $user) {
+        User::factory(4)->create()->each(function (User $user) {
             $user->assignRole('logistics');
         });
 
