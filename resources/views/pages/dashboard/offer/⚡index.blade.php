@@ -203,6 +203,14 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         $templateName = $this->offerTemplateForm->name;
 
+        if (in_array((int) $this->offerTemplateForm->offer_type_id, [1, 3], true)) {
+            $this->offerTemplateForm->buy_qty = 1;
+        }
+
+        if ($this->offerTemplateForm->offer_type_id === 2) {
+            $this->offerTemplateForm->pay_qty /= 100;
+        }
+
         $this->offerTemplateForm->store();
 
         unset($this->offerTemplates);
@@ -553,8 +561,35 @@ new #[Layout('layouts::dashboard')] class extends Component {
       @click.self="openTemp = false" @keydown.escape.window="openTemp = false" @open-template.window="openTemp = true;"
       x-data="{
           openTemp: false,
+          simpleType: false,
+          paymentLabel: 'Cantidad de pago',
+      
           init() {
-              Livewire.on('close-template-modal', () => { this.openTemp = false; });
+              Livewire.on('close-template-modal', () => {
+                  this.openTemp = false;
+              });
+      
+              this.$nextTick(() => {
+                  this.updateOfferType();
+              });
+          },
+      
+          updateOfferType() {
+              const typeId = Number(
+                  this.$refs.offerTypeSelect.value
+              );
+      
+              this.simpleType = [1, 3].includes(typeId);
+      
+              this.paymentLabel = typeId === 1 ?
+                  'Porcentaje de descuento (%)' :
+                  typeId === 3 ?
+                  'Precio fijo ($)' :
+                  'Cantidad de pago';
+      
+              if (this.simpleType) {
+                  $wire.set('offerTemplateForm.buy_qty', 1);
+              }
           }
       }">
       <div
@@ -568,7 +603,8 @@ new #[Layout('layouts::dashboard')] class extends Component {
               <h4 class="mb-2 text-lg font-semibold">Tipo Base</h4>
               <select id="offerTemplateForm.offer_type_id"
                 class="w-full px-3 py-2 text-gray-900 text-base bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
-                wire:model="offerTemplateForm.offer_type_id" required>
+                wire:model="offerTemplateForm.offer_type_id" x-ref="offerTypeSelect" @change="updateOfferType()"
+                required>
                 <option class="text-center" value="" selected>--- Selecciona una plantilla ---</option>
                 @foreach ($this->availableOfferTypes as $offerType)
                   <option value="{{ $offerType->id }}">{{ $offerType->name }}</option>
@@ -592,20 +628,25 @@ new #[Layout('layouts::dashboard')] class extends Component {
                 @endforeach
               </datalist>
             </div>
-            <div class="pointer-events-none group-[.editable]:pointer-events-auto">
-              <label class="block mb-2 font-semibold" for="offerTemplateForm.buy_qty">Cantidad de compra</label>
-              <input type="number" id="offerTemplateForm.buy_qty" autocomplete="off" value="1"
-                class="w-full px-3 py-2 text-gray-900 text-base bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
-                wire:model="offerTemplateForm.buy_qty" required>
+            <div class="pointer-events-none group-[.editable]:pointer-events-auto" x-show="!simpleType" x-cloak>
+              <label class="block mb-2 font-semibold" for="offerTemplateForm.buy_qty">
+                Cantidad de compra
+              </label>
+              <input type="number" id="offerTemplateForm.buy_qty" wire:model="offerTemplateForm.buy_qty"
+                class="w-full px-3 py-2 text-gray-900 text-base bg-white border border-gray-300 rounded-md" required>
+
               @error('offerTemplateForm.buy_qty')
                 <span class="text-red-500 text-sm">{{ $message }}</span>
               @enderror
             </div>
             <div class="pointer-events-none group-[.editable]:pointer-events-auto">
-              <label class="block mb-2 font-semibold" for="offerTemplateForm.pay_qty">Cantidad de pago</label>
+              <label class="block mb-2 font-semibold" for="offerTemplateForm.pay_qty" x-text="paymentLabel">
+                Cantidad de pago
+              </label>
               <input type="number" id="offerTemplateForm.pay_qty" autocomplete="off" step="0.01"
                 class="w-full px-3 py-2 text-gray-900 text-base bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500"
                 wire:model="offerTemplateForm.pay_qty" required>
+
               @error('offerTemplateForm.pay_qty')
                 <span class="text-red-500 text-sm">{{ $message }}</span>
               @enderror
