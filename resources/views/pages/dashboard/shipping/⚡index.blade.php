@@ -130,7 +130,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
     #[Computed]
     public function shippingStates(): Collection
     {
-        return ShippingState::query()->select('id', 'name')->orderBy('name')->get();
+        return ShippingState::query()->select('id', 'name', 'slug')->orderBy('name')->get();
     }
 
     // | --- Filtros --- |
@@ -198,6 +198,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         if ($this->transportUserId !== null) {
             $user = User::find($this->transportUserId);
+            $this->shippingStateId = 2;
             if (!$user || !$user->hasRole('logistics')) {
                 $this->addError('transportUserId', 'El usuario seleccionado no tiene rol de Logística.');
                 return;
@@ -215,6 +216,7 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         if ($this->shippingStateId && $shipping->shippingState?->slug === 'delivered' && !filled($this->deliveredTo)) {
             $shipping->update(['delivered_to' => now()]);
+            $shipping->order->update(['orders_state_id' => 4]);
         }
 
         $this->dispatch('notification', message: "Envío #{$this->shippingId} actualizado correctamente.", type: 'success');
@@ -289,8 +291,8 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         return $query
             ->when(filled($this->states), fn(Builder $q) => $q->whereIn('shipping_state_id', $this->states))
-            ->when(filled($this->dateFrom), fn(Builder $q) => $q->where('estimated_delivery_date', '>=', $this->dateFrom))
-            ->when(filled($this->dateTo), fn(Builder $q) => $q->where('estimated_delivery_date', '<=', $this->dateTo))
+            ->when(filled($this->dateFrom), fn(Builder $q) => $q->whereDate('estimated_delivery_date', '>=', $this->dateFrom))
+            ->when(filled($this->dateTo), fn(Builder $q) => $q->whereDate('estimated_delivery_date', '<=', $this->dateTo))
             ->when($this->deliveredNull, fn(Builder $q) => $q->whereNull('delivered_to'))
             ->when(!$this->deliveredNull && filled($this->dateDeliveredFrom), fn(Builder $q) => $q->where('delivered_to', '>=', $this->dateDeliveredFrom))
             ->when(!$this->deliveredNull && filled($this->dateDeliveredTo), fn(Builder $q) => $q->where('delivered_to', '<=', $this->dateDeliveredTo));
@@ -670,7 +672,9 @@ new #[Layout('layouts::dashboard')] class extends Component {
               <select id="shippingStateId" wire:model="shippingStateId" @disabled($modalMode === 'show')
                 class="w-full px-3 py-2 text-gray-900 text-base bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-purple-500 disabled:cursor-not-allowed disabled:opacity-70">
                 @foreach ($this->shippingStates as $state)
-                  <option value="{{ $state->id }}">{{ $state->name }}</option>
+                  @if ($transportUserId === null && $state->slug !== 'assigned')
+                    <option value="{{ $state->id }}">{{ $state->name }}</option>
+                  @endif
                 @endforeach
               </select>
               @error('shippingStateId')

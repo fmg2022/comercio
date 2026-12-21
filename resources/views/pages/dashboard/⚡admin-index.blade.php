@@ -18,7 +18,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
     public array $revenueData = [],
         $ordersData = [],
         $aovData = [],
-        $conversionData = [],
         $monthlySales = [],
         $categorySales = [],
         $topProducts = [],
@@ -80,9 +79,10 @@ new #[Layout('layouts::dashboard')] class extends Component {
     #[Computed]
     public function recentOrders(): Collection
     {
+        [$start, $end] = $this->dateRange();
         return Order::with(['user:id,name,surname', 'orderState:id,name,slug'])
             ->orderByDesc('date')
-            ->whereBetween('date', [$this->startDate, $this->endDate])
+            ->whereBetween('date', [$start, $end])
             ->limit($this->recentOrdersLimit)
             ->get();
     }
@@ -90,8 +90,9 @@ new #[Layout('layouts::dashboard')] class extends Component {
     #[Computed]
     public function maxOrders(int $limit = 5): Collection
     {
+        [$start, $end] = $this->dateRange();
         return Order::with(['user:id,name,surname', 'orderState:id,name,slug'])
-            ->whereBetween('orders.date', [$this->startDate, $this->endDate])
+            ->whereBetween('date', [$start, $end])
             ->whereIn('order_state_id', $this->completedStateIds())
             ->orderByDesc('total')
             ->limit($limit)
@@ -101,12 +102,18 @@ new #[Layout('layouts::dashboard')] class extends Component {
     #[Computed]
     public function nonPayedOrders(int $limit = 5): Collection
     {
+        [$start, $end] = $this->dateRange();
         return Order::with('user:id,name,surname')
-            ->whereBetween('orders.date', [$this->startDate, $this->endDate])
+            ->whereBetween('date', [$start, $end])
             ->whereIn('order_state_id', OrderState::where('slug', 'pending')->pluck('id'))
             ->orderByDesc('total')
             ->limit($limit)
             ->get();
+    }
+
+    private function dateRange(): array
+    {
+        return [Carbon::parse($this->startDate)->startOfDay(), Carbon::parse($this->endDate)->endOfDay()];
     }
 
     public function updatedSelectedPeriod($value)
@@ -121,11 +128,14 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
     public function loadData()
     {
-        $start = Carbon::parse($this->startDate)->startOfDay();
-        $end = Carbon::parse($this->endDate)->endOfDay();
+        [$start, $end] = $this->dateRange();
 
         // Período anterior (misma duración)
-        $daysDiff = $start->diffInDays($end) + 1;
+        $daysDiff =
+            $start
+                ->copy()
+                ->startOfDay()
+                ->diffInDays($end->copy()->startOfDay()) + 1;
         $prevStart = (clone $start)->subDays($daysDiff);
         $prevEnd = (clone $end)->subDays($daysDiff);
 
@@ -141,9 +151,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
 
         // Valor medio del carrito (AOV)
         $this->aovData = $this->getAOV($start, $end, $prevStart, $prevEnd);
-
-        // Tasa de conversión (pedidos / usuarios únicos que visitaron)
-        $this->conversionData = $this->getConversionRate($start, $end, $prevStart, $prevEnd);
 
         // Customer Lifetime Value (LTV) - promedio de ingresos por cliente desde su primer pedido
         $this->ltv = $this->getLTV();
@@ -220,48 +227,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
         $change = $this->calculateChange($currentAOV, $prevAOV);
 
         return ['current' => round($currentAOV, 2), 'previous' => round($prevAOV, 2), 'change' => $change];
-    }
-
-    private function getConversionRate(Carbon $start, Carbon $end, Carbon $prevStart, Carbon $prevEnd)
-    {
-        $buyersCurrent = Order::whereIn('order_state_id', $this->completedStateIds())
-            ->whereBetween('date', [$start, $end])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        $activeUsersCurrent = UserSessionHistory::whereBetween('last_activity', [$start->timestamp, $end->timestamp])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        // Si no hay sesiones, usa usuarios con carrito
-        if ($activeUsersCurrent == 0) {
-            $activeUsersCurrent = Cart::whereBetween('updated_at', [$start, $end])
-                ->distinct('user_id')
-                ->count('user_id');
-        }
-
-        $currentCVR = $activeUsersCurrent > 0 ? ($buyersCurrent / $activeUsersCurrent) * 100 : 0;
-
-        // Período anterior
-        $buyersPrev = Order::whereIn('order_state_id', $this->completedStateIds())
-            ->whereBetween('date', [$prevStart, $prevEnd])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        $activeUsersPrev = UserSessionHistory::whereBetween('last_activity', [$prevStart->timestamp, $prevEnd->timestamp])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        if ($activeUsersPrev == 0) {
-            $activeUsersPrev = Cart::whereBetween('updated_at', [$prevStart, $prevEnd])
-                ->distinct('user_id')
-                ->count('user_id');
-        }
-
-        $prevCVR = $activeUsersPrev > 0 ? ($buyersPrev / $activeUsersPrev) * 100 : 0;
-        $change = $this->calculateChange($currentCVR, $prevCVR);
-
-        return ['current' => round($currentCVR, 2), 'previous' => round($prevCVR, 2), 'change' => $change];
     }
 
     /**
@@ -420,7 +385,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
         $revenue = $revenueData;
         $orders = $ordersData;
         $aov = $aovData;
-        $conversion = $conversionData;
       @endphp
       <div
         class="p-4 bg-slate-800 rounded-lg border-t-4 border-t-sky-700 shadow-md shadow-slate-600/80 transition duration-200">
@@ -448,15 +412,6 @@ new #[Layout('layouts::dashboard')] class extends Component {
             class="{{ $aov['change'] >= 0 ? 'text-green-600' : 'text-red-500' }} font-bold">{{ $aov['change'] >= 0 ? '+' : '' }}{{ $aov['change'] }}%</span>
         </div>
         <small>Anterior: $ {{ number_format($aov['previous'], 2, ',', '.') }}</small>
-      </div>
-      <div
-        class="p-4 bg-slate-800 rounded-lg border-t-4 border-t-sky-700 shadow-md shadow-slate-600/80 transition duration-200">
-        <div class="text-sm uppercase tracking-wider text-slate-200">📈 Tasa de conversión</div>
-        <div class="my-2 text-3xl font-bold">{{ $conversion['current'] }}%</div>
-        <div class="flex items-center gap-2 text-sm">vs anterior: <span
-            class="{{ $conversion['change'] >= 0 ? 'text-green-600' : 'text-red-500' }} font-bold">{{ $conversion['change'] >= 0 ? '+' : '' }}{{ $conversion['change'] }}%</span>
-        </div>
-        <small>Anterior: {{ $conversion['previous'] }}%</small>
       </div>
       <div
         class="p-4 bg-slate-800 rounded-lg border-t-4 border-t-sky-700 shadow-md shadow-slate-600/80 transition duration-200">
