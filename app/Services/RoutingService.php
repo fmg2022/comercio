@@ -17,7 +17,7 @@ class RoutingService
       $response = Http::timeout(10)
         ->withToken(config('services.openrouteservice.key'))
         ->post(
-          'https://api.openrouteservice.org/v2/directions/driving-car',
+          'https://api.heigit.org/openrouteservice/v2/directions/driving-car',
           [
             'coordinates' => [
               [
